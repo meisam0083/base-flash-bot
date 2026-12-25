@@ -57,3 +57,37 @@ test('rejects a stored index created for a different start block',async()=>{
   assert.match(monitor.getStatus().error,/different AAVE_START_BLOCK/);
   await fs.rm(dir,{recursive:true,force:true});
 });
+
+test('limits concurrent account reads and reuses the short-lived loan cache',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'base-liquidator-cache-'));
+  const stateFile=path.join(dir,'index.json');
+  const addresses=Array.from({length:12},(_,i)=>'0x'+(i+1).toString(16).padStart(40,'0'));
+  await fs.writeFile(stateFile,JSON.stringify({version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:'1',nextBlock:'1',candidates:addresses}));
+  let active=0;
+  let peak=0;
+  let calls=0;
+  const client={
+    getChainId:async()=>BASE_CHAIN_ID,
+    getBlockNumber:async()=>0n,
+    getLogs:async()=>[],
+    readContract:async()=>{
+      calls++;
+      active++;
+      peak=Math.max(peak,active);
+      await new Promise(resolve=>setTimeout(resolve,5));
+      active--;
+      return [200000000n,100000000n,0n,0n,0n,1000000000000000000n];
+    }
+  };
+  const monitor=createMonitor({startBlock:1n,publicClient:client,stateFile});
+  const first=await monitor.getLoans();
+  assert.equal(first.length,12);
+  assert.ok(peak<=8);
+  assert.equal(calls,12);
+  const second=await monitor.getLoans();
+  assert.equal(second.length,12);
+  assert.equal(calls,12);
+  assert.equal(monitor.getStatus().accountsChecked,12);
+  assert.equal(monitor.getStatus().accountReadErrors,0);
+  await fs.rm(dir,{recursive:true,force:true});
+});
