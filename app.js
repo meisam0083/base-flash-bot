@@ -14,6 +14,31 @@ import { calculateArbitrage } from './src/calculator.js';
  async function scan(){const btn=$('scan-btn'),root=$('pairs');btn.disabled=true;btn.textContent='در حال اسکن…';$('scan-status').textContent='در حال دریافت فهرست استخرهای Base از DexScreener…';try{const res=await fetch('https://api.dexscreener.com/token-pairs/v1/base/'+WETH,{headers:{accept:'application/json'}});if(!res.ok)throw Error('پاسخ سرویس قیمت: '+res.status);const data=await res.json();const pools=(Array.isArray(data)?data:[]).filter(p=>p.chainId==='base'&&p.baseToken?.address?.toLowerCase()===WETH.toLowerCase()&&p.quoteToken?.address?.toLowerCase()===USDC.toLowerCase()&&Number(p.liquidity?.usd||0)>0&&p.priceUsd).sort((a,b)=>Number(b.liquidity.usd)-Number(a.liquidity.usd)).slice(0,12);root.replaceChildren();if(!pools.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='استخر WETH/USDC با داده معتبر پیدا نشد.';root.append(empty)}else pools.forEach(p=>root.append(card(p)));$('scan-status').textContent=pools.length+' استخر معتبر · آخرین بررسی '+new Date().toLocaleTimeString('fa-IR');if(pools.length>1){const prices=pools.map(p=>Number(p.priceUsd)).filter(Number.isFinite),spread=(Math.max(...prices)-Math.min(...prices))/Math.min(...prices)*100,n=document.createElement('div');n.className='spread-note';n.textContent='اختلاف خام قیمت کمترین و بیشترین استخر: '+spread.toFixed(4)+'٪ · این عدد سود قابل اجرا نیست.';root.append(n)}}catch(err){root.replaceChildren();const e=document.createElement('div');e.className='empty error';e.textContent='دریافت داده ناموفق بود: '+err.message+' اتصال اینترنت یا دسترسی به API را بررسی کن.';root.append(e);$('scan-status').textContent='اسکن ناموفق بود.'}finally{btn.disabled=false;btn.textContent='اسکن دوباره'}}
  $('scan-btn').addEventListener('click',scan);renderHistory();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 
+
+ async function refreshLiquidationMonitor(){
+  try{
+   const [sr,lr]=await Promise.all([fetch('/api/status',{cache:'no-store'}),fetch('/api/loans',{cache:'no-store'})]);
+   const status=await sr.json();
+   $('network-status').textContent=status.ready?'متصل':'تنظیم نشده';
+   $('engine-mode').textContent=status.ready?'● رصد زنده · فقط‌خواندنی':'● بدون اتصال موتور';
+   $('latest-block').textContent=status.latestBlock||'—';
+   $('opportunity-count').textContent='0';
+   if(!lr.ok) throw new Error(status.error||'سرویس رصد هنوز پیکربندی نشده است');
+   const data=await lr.json(), rows=data.loans||[];
+   $('loan-count').textContent=String(status.candidateCount??rows.length);
+   const body=$('loan-rows');body.replaceChildren();
+   $('loan-empty').hidden=rows.length>0;
+   if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.className='empty-row';td.textContent='در آخرین بررسی، موقعیت نزدیک لیکوییدیشن پیدا نشد.';tr.append(td);body.append(tr)}
+   rows.forEach(r=>{const tr=document.createElement('tr');[r.protocol,'—','—',Number(r.healthFactor).toFixed(4),'—','محاسبه نشده',r.status==='liquidatable-candidate'?'نیازمند اعتبارسنجی زنجیره':'نزدیک'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td)});body.append(tr)});
+   $('protocol-status').textContent='Aave V3 · آخرین بررسی '+new Date().toLocaleTimeString('fa-IR');
+  }catch(err){
+   $('engine-mode').textContent='● موتور پیکربندی نشده';
+   $('protocol-status').textContent='تنظیمات سرور لازم است';
+   const empty=$('loan-empty');empty.hidden=false;empty.querySelector('p').textContent=err.message;
+  }
+ }
+ refreshLiquidationMonitor();setInterval(refreshLiquidationMonitor,30000);
+
  const walletInput=$('wallet-address'),walletStatus=$('wallet-status'),walletKey='baseLiquidator.payoutWallet';
  if(walletInput){walletInput.value=localStorage.getItem(walletKey)||'';$('wallet-form').addEventListener('submit',e=>{e.preventDefault();const address=walletInput.value.trim();if(!/^0x[a-fA-F0-9]{40}$/.test(address)){walletStatus.textContent='آدرس معتبر EVM وارد کن (۴۲ کاراکتر و شروع با 0x).';walletStatus.style.color='#ff9aa6';return}localStorage.setItem(walletKey,address);walletStatus.textContent='آدرس دریافت ذخیره شد. هنوز هیچ تراکنشی فعال نیست.';walletStatus.style.color='#5ee0b4'})}
 })();
