@@ -1,0 +1,1 @@
+{"name":"base-flash-bot","version":"0.2.0","private":true,"type":"module","description":"Read-only Base DEX pool scanner and arbitrage simulator","scripts":{"test":"node --test"},"engines":{"node":">=20"}}
