@@ -29,7 +29,7 @@ import { calculateArbitrage } from './src/calculator.js';
    const body=$('loan-rows');body.replaceChildren();
    $('loan-empty').hidden=rows.length>0;
    if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.className='empty-row';td.textContent='در آخرین بررسی، موقعیت نزدیک لیکوییدیشن پیدا نشد.';tr.append(td);body.append(tr)}
-   rows.forEach(r=>{const tr=document.createElement('tr');[r.protocol, '.forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td)});body.append(tr)});
+   rows.forEach(r=>{const tr=document.createElement('tr');[r.protocol,money(r.debtUsd),money(r.collateralUsd),Number(r.healthFactor).toFixed(4),'محاسبه نشده','محاسبه نشده',r.status==='liquidatable-candidate'?'کاندید لیکوییدیشن':r.status==='near-liquidation'?'نزدیک لیکوییدیشن':'سالم'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td)});body.append(tr)});
    $('protocol-status').textContent='Aave V3 · آخرین بررسی '+new Date().toLocaleTimeString('fa-IR');
   }catch(err){
    $('engine-mode').textContent='● موتور پیکربندی نشده';
@@ -41,28 +41,4 @@ import { calculateArbitrage } from './src/calculator.js';
 
  const walletInput=$('wallet-address'),walletStatus=$('wallet-status'),walletKey='baseLiquidator.payoutWallet';
  if(walletInput){walletInput.value=localStorage.getItem(walletKey)||'';$('wallet-form').addEventListener('submit',e=>{e.preventDefault();const address=walletInput.value.trim();if(!/^0x[a-fA-F0-9]{40}$/.test(address)){walletStatus.textContent='آدرس معتبر EVM وارد کن (۴۲ کاراکتر و شروع با 0x).';walletStatus.style.color='#ff9aa6';return}localStorage.setItem(walletKey,address);walletStatus.textContent='آدرس دریافت ذخیره شد. هنوز هیچ تراکنشی فعال نیست.';walletStatus.style.color='#5ee0b4'})}
-})();+money(r.debtUsd), '.forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td)});body.append(tr)});
-   $('protocol-status').textContent='Aave V3 · آخرین بررسی '+new Date().toLocaleTimeString('fa-IR');
-  }catch(err){
-   $('engine-mode').textContent='● موتور پیکربندی نشده';
-   $('protocol-status').textContent='تنظیمات سرور لازم است';
-   const empty=$('loan-empty');empty.hidden=false;empty.querySelector('p').textContent=err.message;
-  }
- }
- refreshLiquidationMonitor();setInterval(refreshLiquidationMonitor,30000);
-
- const walletInput=$('wallet-address'),walletStatus=$('wallet-status'),walletKey='baseLiquidator.payoutWallet';
- if(walletInput){walletInput.value=localStorage.getItem(walletKey)||'';$('wallet-form').addEventListener('submit',e=>{e.preventDefault();const address=walletInput.value.trim();if(!/^0x[a-fA-F0-9]{40}$/.test(address)){walletStatus.textContent='آدرس معتبر EVM وارد کن (۴۲ کاراکتر و شروع با 0x).';walletStatus.style.color='#ff9aa6';return}localStorage.setItem(walletKey,address);walletStatus.textContent='آدرس دریافت ذخیره شد. هنوز هیچ تراکنشی فعال نیست.';walletStatus.style.color='#5ee0b4'})}
-})();+money(r.collateralUsd), Number(r.healthFactor).toFixed(4), 'محاسبه نشده', 'محاسبه نشده', r.status==='liquidatable-candidate'?'کاندید لیکوییدیشن':'نزدیک'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td)});body.append(tr)});
-   $('protocol-status').textContent='Aave V3 · آخرین بررسی '+new Date().toLocaleTimeString('fa-IR');
-  }catch(err){
-   $('engine-mode').textContent='● موتور پیکربندی نشده';
-   $('protocol-status').textContent='تنظیمات سرور لازم است';
-   const empty=$('loan-empty');empty.hidden=false;empty.querySelector('p').textContent=err.message;
-  }
- }
- refreshLiquidationMonitor();setInterval(refreshLiquidationMonitor,30000);
-
- const walletInput=$('wallet-address'),walletStatus=$('wallet-status'),walletKey='baseLiquidator.payoutWallet';
- if(walletInput){walletInput.value=localStorage.getItem(walletKey)||'';$('wallet-form').addEventListener('submit',e=>{e.preventDefault();const address=walletInput.value.trim();if(!/^0x[a-fA-F0-9]{40}$/.test(address)){walletStatus.textContent='آدرس معتبر EVM وارد کن (۴۲ کاراکتر و شروع با 0x).';walletStatus.style.color='#ff9aa6';return}localStorage.setItem(walletKey,address);walletStatus.textContent='آدرس دریافت ذخیره شد. هنوز هیچ تراکنشی فعال نیست.';walletStatus.style.color='#5ee0b4'})}
-})();
+})()
