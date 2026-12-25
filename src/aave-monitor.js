@@ -34,6 +34,12 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
   const candidates = new Set();
   let lastError = null;
   let latestBlock = null;
+  let cachedLoans = [];
+  let cachedLoansAt = 0;
+  let loanRefreshPromise = null;
+  let accountsChecked = 0;
+  let accountReadErrors = 0;
+  let lastAccountReadAt = null;
 
   async function loadState() {
     if (loaded) return;
@@ -99,19 +105,39 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
 
   async function getLoans() {
     await tick();
-    const rows = [];
-    for (const address of candidates) {
-      try {
-        const data = await client.readContract({address:AAVE_POOL_BASE,abi:poolAbi,functionName:'getUserAccountData',args:[address]});
-        const row = formatAccount(address,data);
-        if (row.debtUsd > 0 && row.healthFactor < 1.2) rows.push(row);
-      } catch {}
-    }
-    rows.sort((a,b)=>a.healthFactor-b.healthFactor);
-    return rows;
+    if (Date.now() - cachedLoansAt < 15_000) return cachedLoans;
+    if (loanRefreshPromise) return loanRefreshPromise;
+    loanRefreshPromise = (async () => {
+      const addresses = [...candidates];
+      const rows = [];
+      let nextIndex = 0;
+      let checked = 0;
+      let failures = 0;
+      const worker = async () => {
+        while (true) {
+          const index = nextIndex++;
+          if (index >= addresses.length) return;
+          try {
+            const data = await client.readContract({address:AAVE_POOL_BASE,abi:poolAbi,functionName:'getUserAccountData',args:[addresses[index]]});
+            checked++;
+            const row = formatAccount(addresses[index],data);
+            if (row.debtUsd > 0 && row.healthFactor < 1.2) rows.push(row);
+          } catch { failures++; }
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(8,addresses.length)},worker));
+      rows.sort((a,b)=>a.healthFactor-b.healthFactor);
+      accountsChecked = checked;
+      accountReadErrors = failures;
+      lastAccountReadAt = new Date().toISOString();
+      cachedLoans = rows;
+      cachedLoansAt = Date.now();
+      return cachedLoans;
+    })().finally(() => { loanRefreshPromise = null; });
+    return loanRefreshPromise;
   }
   return {
-    getStatus:()=>({chainId:BASE_CHAIN_ID,network:'Base Mainnet',protocol:'Aave V3',pool:AAVE_POOL_BASE,latestBlock,indexedThrough:cursor>initialStartBlock?(cursor-1n).toString():null,nextBlock:cursor.toString(),candidateCount:candidates.size,ready:!lastError && latestBlock!==null && loaded,error:lastError,mode:'read-only',executionEnabled:false}),
+    getStatus:()=>({chainId:BASE_CHAIN_ID,network:'Base Mainnet',protocol:'Aave V3',pool:AAVE_POOL_BASE,latestBlock,indexedThrough:cursor>initialStartBlock?(cursor-1n).toString():null,nextBlock:cursor.toString(),candidateCount:candidates.size,accountsChecked,accountReadErrors,lastAccountReadAt,ready:!lastError && latestBlock!==null && loaded,error:lastError,mode:'read-only',executionEnabled:false}),
     getLoans,
     tick
   };
