@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { formatAccount, BASE_CHAIN_ID, AAVE_POOL_BASE, createMonitor } from '../src/aave-monitor.js';
+import { formatAccount, BASE_CHAIN_ID, AAVE_POOL_BASE, AAVE_POOL_DEPLOYMENT_BLOCK, createMonitor } from '../src/aave-monitor.js';
 
 test('formats Aave account values and marks liquidation candidates',()=>{
   const row=formatAccount('0x0000000000000000000000000000000000000001',[10000000000n,9000000000n,0n,0n,0n,999000000000000000n]);
@@ -16,8 +16,9 @@ test('formats Aave account values and marks liquidation candidates',()=>{
 test('refuses to start without an explicit historical index start block',()=>{
   assert.throws(()=>createMonitor({}),/AAVE_START_BLOCK is required/);
 });
-test('uses the verified Base Aave V3 Pool address',()=>{
+test('uses the verified Base Aave V3 Pool address and deployment block',()=>{
   assert.equal(AAVE_POOL_BASE.toLowerCase(),'0xa238dd80c259a72e81d7e4664a9801593f98d1c5');
+  assert.equal(AAVE_POOL_DEPLOYMENT_BLOCK,2357134n);
 });
 test('persists the scan cursor and resumes from it after restart',async()=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'base-liquidator-'));
