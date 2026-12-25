@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="شبیه‌ساز شفاف آربیتراژ Flash Loan روی شبکه Base">
+  <title>Base Flash Bot | شبیه‌ساز</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="صفحه اصلی"><span class="brand-mark">B</span><span>Base Flash Bot<small>شبیه‌ساز آربیتراژ</small></span></a>
+    <span class="network"><i></i> Base · Simulation</span>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <div><p class="eyebrow">نسخه آزمایشی · بدون اتصال کیف پول</p><h1>محاسبه فرصت آربیتراژ</h1><p class="sub">قیمت خرید و فروش را وارد کن تا سود احتمالی پس از هزینه‌ها محاسبه شود.</p></div>
+      <div class="status"><span class="pulse"></span> فقط شبیه‌سازی</div>
+    </section>
+
+    <section class="notice"><strong>توجه:</strong> این نسخه قیمت زنده دریافت نمی‌کند و هیچ تراکنشی ارسال نمی‌کند. نتیجه فقط بر اساس اعدادی است که وارد می‌کنی.</section>
+
+    <section class="panel">
+      <div class="section-head"><div><span class="eyebrow">ورودی‌های معامله</span><h2>اطلاعات مسیر</h2></div><span class="tag">USD</span></div>
+      <form id="sim-form">
+        <div class="fields">
+          <label>قیمت خرید در DEX اول<input id="buy-price" type="number" min="0" step="any" placeholder="مثلاً 2500" required></label>
+          <label>قیمت فروش در DEX دوم<input id="sell-price" type="number" min="0" step="any" placeholder="مثلاً 2510" required></label>
+          <label>مقدار دارایی<input id="amount" type="number" min="0" step="any" value="1" required></label>
+          <label>کارمزد کل وام و DEX (%)<input id="fees" type="number" min="0" step="any" value="0.15" required></label>
+          <label>لغزش قیمت تخمینی (%)<input id="slippage" type="number" min="0" step="any" value="0.20" required></label>
+          <label>هزینه گس تخمینی (دلار)<input id="gas" type="number" min="0" step="any" value="0.10" required></label>
+        </div>
+        <div class="actions"><button class="primary" type="submit">محاسبه سود خالص</button><button class="secondary" type="reset" id="reset-btn">پاک کردن</button></div>
+      </form>
+    </section>
+
+    <section class="results" id="results" aria-live="polite">
+      <div class="result-top"><div><span class="eyebrow">نتیجه شبیه‌سازی</span><h2 id="result-title">منتظر ورود اطلاعات</h2></div><span id="result-state" class="state neutral">بدون محاسبه</span></div>
+      <div class="profit" id="net-profit">— <small>USD</small></div>
+      <div class="metrics">
+        <div><span>سود ناخالص</span><strong id="gross">—</strong></div>
+        <div><span>هزینه کل تخمینی</span><strong id="costs">—</strong></div>
+        <div><span>بازده خالص</span><strong id="roi">—</strong></div>
+      </div>
+      <p class="result-note" id="result-note">برای شروع، قیمت خرید و فروش را وارد کن.</p>
+    </section>
+
+    <section class="panel history-panel">
+      <div class="section-head"><div><span class="eyebrow">سوابق همین مرورگر</span><h2>شبیه‌سازی‌های اخیر</h2></div><button id="clear-history" class="text-btn" type="button">پاک‌کردن سوابق</button></div>
+      <div id="history" class="history-empty">هنوز شبیه‌سازی ثبت نشده است.</div>
+    </section>
+    <footer><span>Base Flash Bot</span><span>نسخه 0.1.0 · Simulation only</span></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
