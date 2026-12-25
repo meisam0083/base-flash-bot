@@ -2,15 +2,14 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createMonitor } from './src/aave-monitor.js';
+import { createMonitor, AAVE_POOL_DEPLOYMENT_BLOCK } from './src/aave-monitor.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 3000);
 let monitor = null;
 let configError = null;
 try {
-  if (!process.env.AAVE_START_BLOCK) throw new Error('برای شروع ایندکس Aave، مقدار AAVE_START_BLOCK را با بلاک استقرار تأییدشده Pool تنظیم کن.');
-  monitor = createMonitor({rpcUrl:process.env.BASE_RPC_URL,startBlock:BigInt(process.env.AAVE_START_BLOCK),stateFile:process.env.AAVE_INDEX_FILE || path.join(root,'.data','aave-index.json'),confirmations:Number(process.env.AAVE_CONFIRMATIONS || 2)});
+  monitor = createMonitor({rpcUrl:process.env.BASE_RPC_URL,startBlock:BigInt(process.env.AAVE_START_BLOCK || AAVE_POOL_DEPLOYMENT_BLOCK),stateFile:process.env.AAVE_INDEX_FILE || path.join(root,'.data','aave-index.json'),confirmations:Number(process.env.AAVE_CONFIRMATIONS || 2)});
 } catch (e) { configError=e.message; }
 
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
