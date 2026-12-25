@@ -1,4 +1,4 @@
-import { createPublicClient, http, parseAbiItem, getEventSelector, decodeEventLog } from 'viem';
+import { createPublicClient, http, parseAbiItem, decodeEventLog } from 'viem';
 import { base } from 'viem/chains';
 
 export const BASE_CHAIN_ID = 8453;
@@ -11,7 +11,6 @@ const events = [
   parseAbiItem('event Withdraw(address indexed reserve,address indexed user,address indexed to,uint256 amount)'),
   parseAbiItem('event LiquidationCall(address indexed collateralAsset,address indexed debtAsset,address indexed user,uint256 debtCovered,uint256 liquidatedCollateralAmount,address liquidator,bool receiveAToken)')
 ];
-const selectors = events.map(getEventSelector);
 const toNumber = (v, scale=1e8) => Number(v) / scale;
 export const formatAccount = (address, data) => {
   const [collateral,debt,,,,hf] = data;
