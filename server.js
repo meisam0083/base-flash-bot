@@ -30,4 +30,10 @@ const server=http.createServer(async(req,res)=>{
   try {const body=await fs.readFile(file);res.writeHead(200,{'content-type':mime[path.extname(file)]||'application/octet-stream','cache-control':'no-cache'});res.end(body);}
   catch {res.writeHead(404,{'content-type':'text/plain; charset=utf-8'});res.end('Not found');}
 });
-server.listen(port,'0.0.0.0',()=>console.log(`Base Liquidator listening on ${port}; read-only mode`));
+server.listen(port,'0.0.0.0',()=>{
+  console.log(`Base Liquidator listening on ${port}; read-only mode`);
+  if (monitor) {
+    monitor.tick().catch(()=>{});
+    setInterval(()=>monitor.tick().catch(()=>{}),12_000);
+  }
+});
