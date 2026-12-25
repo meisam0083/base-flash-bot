@@ -24,6 +24,8 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
   if (startBlock === undefined || startBlock === null) throw new Error('AAVE_START_BLOCK is required: set the verified Aave Base Pool deployment block before indexing.');
   const initialStartBlock = BigInt(startBlock);
   if (initialStartBlock < 0n) throw new Error('AAVE_START_BLOCK must be zero or a positive block number.');
+  if (!Number.isInteger(confirmations) || confirmations < 0) throw new Error('confirmations must be a non-negative integer.');
+  if (BigInt(chunkSize) <= 0n) throw new Error('chunkSize must be greater than zero.');
   const client = publicClient || createPublicClient({chain:base,transport:http(rpcUrl || 'https://mainnet.base.org',{timeout:20_000})});
   let cursor = initialStartBlock;
   let busy = false;
