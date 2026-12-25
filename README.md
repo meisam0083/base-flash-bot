@@ -1,36 +1,66 @@
 # Base Flash Bot
 
-A Persian-first, mobile-friendly **Flash Loan arbitrage simulator** for Base.
+اسکنر عمومی و شبیه‌ساز آربیتراژ برای شبکه Base، با رابط فارسی و طراحی موبایل‌محور.
 
-## Current stage: simulation only
+## وضعیت فعلی
 
-This first version is a transparent calculator. It does **not** connect to a wallet, request a private key, send transactions, borrow funds, or execute swaps. Prices are entered by the user; no fabricated live prices or profits are displayed.
+**نسخه 0.2.0 — فقط خواندنی و شبیه‌سازی**
 
-### Run locally
-Open `index.html` in a modern browser. No build step, API key, paid service, or Android Studio is required.
+- دریافت فهرست استخرهای WETH/USDC شبکه Base از API عمومی DexScreener
+- نمایش قیمت، نقدینگی، نام DEX و لینک استخر
+- محاسبه سود ناخالص، کارمزد، لغزش تخمینی، گس و سود خالص
+- ذخیره سوابق شبیه‌سازی در مرورگر
+- رابط RTL و قابل استفاده در موبایل
+- پوسته PWA و کش فایل‌های اصلی برای بازشدن آفلاین
+- تست‌های واحد با Node.js و GitHub Actions
 
-### What it does
-- Estimate gross and net arbitrage profit from two manually entered quotes.
-- Include combined borrowing/DEX fees, slippage allowance, and estimated gas cost.
-- Show a clear profitable / unprofitable / incomplete result.
-- Save simulation history locally in the current browser.
-- Responsive Persian RTL dashboard.
+## اجرای محلی
 
-### Important limitations
-A positive calculator result is only a theoretical estimate, not an executable arbitrage opportunity. It does not account for all real-world risks such as changing pool state, MEV, failed transactions, route liquidity, token taxes, oracle/quote latency, or exact protocol repayment rules.
+نیازمندی: Node.js نسخه 20 یا جدیدتر.
 
-**Live execution is intentionally disabled.** Before any live mode is considered, the project needs verified Base contract addresses and ABIs, protocol-specific flash-loan callback/repayment integration, DEX router adapters, fork tests, security review, and explicit owner approval. Never paste a wallet private key into this web page or commit secrets to GitHub.
+```bash
+npm test
+```
 
-## Project structure
-- `index.html` — dashboard
-- `styles.css` — responsive RTL styling
-- `app.js` — simulation and local history
+برای اجرای رابط، یک وب‌سرور استاتیک در ریشه پروژه اجرا کن؛ برای نمونه:
 
-## Roadmap
-1. Transparent manual-quote simulator (current).
-2. Read-only Base market data and route discovery with source timestamps.
-3. Base mainnet fork tests and protocol adapter verification.
-4. Independent security review.
-5. Live execution only after separate explicit approval and secure server-side key management.
+```bash
+npx serve .
+```
 
-No income or daily profit is guaranteed.
+سپس آدرس محلی نمایش‌داده‌شده را در مرورگر باز کن. اسکن قیمت برای دریافت داده به اینترنت نیاز دارد. بازکردن مستقیم فایل HTML با `file://` ممکن است به‌دلیل محدودیت مرورگر برای ES modules و Service Worker کار نکند.
+
+## روش محاسبه
+
+سود ناخالص = (قیمت فروش − قیمت خرید) × مقدار دارایی
+
+هزینه تخمینی = ارزش خرید × (درصد کارمزد + درصد لغزش) + هزینه گس
+
+سود خالص = سود ناخالص − هزینه تخمینی
+
+درصد کارمزد ورودی باید مجموع کارمزدهای موردنظر کاربر را دربرگیرد. این ابزار کارمزد واقعی پروتکل یا DEX را به‌صورت خودکار تشخیص نمی‌دهد.
+
+## محدودیت‌های مهم
+
+- اختلاف قیمت بین دو استخر، به‌تنهایی فرصت آربیتراژ قابل اجرا نیست.
+- عمق نقدینگی، قیمت اجرای واقعی، تأثیر معامله بر قیمت، مسیر چندمرحله‌ای، MEV، کارمزدهای دقیق، محدودیت توکن‌ها، هزینه واقعی گس و موفقیت callback/بازپرداخت در این نسخه به‌طور کامل شبیه‌سازی نمی‌شوند.
+- API عمومی ممکن است محدودیت نرخ، تأخیر یا قطعی داشته باشد.
+- سود روزانه یا بازدهی تضمین‌شده وجود ندارد.
+
+## اجرای واقعی
+
+**معاملات واقعی عمداً غیرفعال‌اند.** هیچ کیف پولی متصل نمی‌شود و برنامه کلید خصوصی یا عبارت بازیابی نمی‌خواهد. هیچ تراکنش، Flash Loan یا Swap ارسال نمی‌شود.
+
+قبل از فعال‌سازی هر نوع اجرای واقعی باید آدرس و ABI رسمی پروتکل‌ها روی Base تأیید شود، قراردادهای اختصاصی و adapterها نوشته شوند، بازپرداخت اتمیک و حداقل سود در خود قرارداد enforce شود، تست fork و تست امنیتی مستقل انجام شود و مدیریت کلید فقط سمت سرور و با کنترل‌های امنیتی مناسب پیاده‌سازی شود. تا آن زمان اضافه‌کردن کلید خصوصی یا فعال‌کردن معاملات زنده امن نیست.
+
+## ساختار
+
+- `index.html`, `styles.css`, `app.js` — داشبورد
+- `src/calculator.js` — محاسبه‌گر مستقل
+- `tests/calculator.test.js` — تست‌ها
+- `sw.js`, `manifest.webmanifest`, `icon.svg` — پوسته PWA
+- `.github/workflows/test.yml` — تست خودکار
+
+## امنیت
+
+راهنمای امنیتی در [SECURITY.md](SECURITY.md) قرار دارد. هرگز کلید خصوصی، seed phrase یا اطلاعات ورود کیف پول را در کد، GitHub یا مرورگر وارد نکن.
