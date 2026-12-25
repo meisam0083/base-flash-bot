@@ -1,23 +1,39 @@
 <!doctype html>
-<html lang="fa" dir="rtl"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101827">
-<meta name="description" content="اسکنر و شبیه‌ساز آربیتراژ روی شبکه Base"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
-<title>Base Flash Bot | اسکنر و شبیه‌ساز</title><link rel="stylesheet" href="styles.css"></head>
-<body><header class="topbar"><a class="brand" href="#"><span class="brand-mark">B</span><span>Base Flash Bot<small>اسکنر و شبیه‌ساز آربیتراژ</small></span></a><span class="network"><i></i> Base · Read-only</span></header>
-<main class="wrap"><section class="intro"><div><p class="eyebrow">نسخه آزمایشی · بدون اتصال کیف پول</p><h1>پایش فرصت‌های آربیتراژ</h1><p class="sub">قیمت استخرهای Base را بررسی کن و قبل از هر تصمیم، هزینه‌ها را شبیه‌سازی کن.</p></div><div class="status"><span class="pulse"></span> اجرای معاملات خاموش</div></section>
-<section class="notice"><strong>حالت امن:</strong> این برنامه فقط داده عمومی را می‌خواند و محاسبه می‌کند. هیچ کیف پول، کلید خصوصی، وام یا تراکنشی درگیر نیست. اختلاف قیمت به‌تنهایی به معنی فرصت قابل اجرا نیست.</section>
-<section class="panel"><div class="section-head"><div><span class="eyebrow">داده عمومی بازار</span><h2>اسکن استخرهای WETH / USDC</h2></div><span class="tag">DexScreener · Base</span></div>
-<div class="scan-actions"><p id="scan-status" class="muted">برای دریافت قیمت‌های عمومی، اسکن را شروع کن.</p><button id="scan-btn" class="primary" type="button">اسکن قیمت‌ها</button></div><div id="pairs" class="pairs"><div class="empty">هنوز داده‌ای دریافت نشده است.</div></div><p class="footnote">منبع داده: API عمومی DexScreener. زمان دریافت و نقدینگی هر استخر نمایش داده می‌شود. قیمت‌ها ممکن است با تأخیر همراه باشند.</p></section>
-<section class="panel"><div class="section-head"><div><span class="eyebrow">محاسبه مستقل</span><h2>شبیه‌سازی سود خالص</h2></div><span class="tag">USD</span></div>
-<form id="sim-form"><div class="fields">
-<label>قیمت خرید در استخر اول<input id="buy-price" type="number" min="0" step="any" placeholder="مثلاً 2500" required></label>
-<label>قیمت فروش در استخر دوم<input id="sell-price" type="number" min="0" step="any" placeholder="مثلاً 2510" required></label>
-<label>مقدار WETH<input id="amount" type="number" min="0" step="any" value="0.1" required></label>
-<label>کارمزد کل وام و DEX (%)<input id="fees" type="number" min="0" step="any" value="0.15" required></label>
-<label>لغزش تخمینی (%)<input id="slippage" type="number" min="0" step="any" value="0.30" required></label>
-<label>هزینه گس تخمینی (دلار)<input id="gas" type="number" min="0" step="any" value="0.10" required></label></div>
-<div class="actions"><button class="primary" type="submit">محاسبه سود خالص</button><button class="secondary" type="reset" id="reset-btn">پاک کردن</button></div></form></section>
-<section class="results" id="results" aria-live="polite"><div class="result-top"><div><span class="eyebrow">نتیجه شبیه‌سازی</span><h2 id="result-title">منتظر ورود اطلاعات</h2></div><span id="result-state" class="state neutral">بدون محاسبه</span></div>
-<div class="profit" id="net-profit">— <small>USD</small></div><div class="metrics"><div><span>سود ناخالص</span><strong id="gross">—</strong></div><div><span>هزینه کل تخمینی</span><strong id="costs">—</strong></div><div><span>بازده خالص</span><strong id="roi">—</strong></div></div><p class="result-note" id="result-note">برای شروع، قیمت خرید و فروش را وارد کن.</p></section>
-<section class="panel history-panel"><div class="section-head"><div><span class="eyebrow">سوابق همین مرورگر</span><h2>شبیه‌سازی‌های اخیر</h2></div><button id="clear-history" class="text-btn" type="button">پاک‌کردن سوابق</button></div><div id="history" class="history-empty">هنوز شبیه‌سازی ثبت نشده است.</div></section>
-<footer><span>Base Flash Bot</span><span>v0.2.0 · Read-only / Simulation</span></footer></main><script type="module" src="app.js"></script></body></html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07111f"><meta name="description" content="سامانه پایش موقعیت‌های وام و فرصت‌های لیکوییدیشن در شبکه Base">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Base Liquidator | رصد وام‌ها</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="#"><span class="brand-mark">B</span><span><b>BASE LIQUIDATOR</b><small>سامانه رصد وام و لیکوییدیشن</small></span></a><div class="top-meta"><span class="network"><i></i> Base Mainnet</span><span class="live-pill">● حالت مشاهده</span></div></header>
+<main class="wrap">
+<section class="hero"><div><div class="eyebrow">DEFI LIQUIDATION MONITOR</div><h1>مرکز رصد وام‌های وثیقه‌دار</h1><p>شناسایی موقعیت‌های نزدیک لیکوییدیشن، برآورد پاداش و محاسبه سود خالص</p></div><div class="hero-side"><span class="status-dot"></span><div><b>موتور رصد</b><small>در انتظار اتصال به پروتکل و نود Base</small></div></div></section>
+<section class="stats-grid">
+<article class="stat-card"><span>وضعیت اتصال شبکه</span><strong class="stat-value">آماده اتصال</strong><small>Chain ID: 8453 · Base</small></article>
+<article class="stat-card"><span>آخرین بلاک بررسی‌شده</span><strong class="stat-value">—</strong><small>پس از اتصال RPC نمایش داده می‌شود</small></article>
+<article class="stat-card"><span>وام‌های رصدشده</span><strong class="stat-value">—</strong><small>هنوز داده زنده‌ای دریافت نشده</small></article>
+<article class="stat-card accent"><span>فرصت‌های سودده</span><strong class="stat-value">—</strong><small>پس از محاسبه هزینه و سود خالص</small></article>
+</section>
+<section class="panel monitor-panel"><div class="panel-head"><div><span class="eyebrow">LOAN WATCHLIST</span><h2>فهرست وام‌ها و آستانه لیکوییدیشن</h2></div><span class="chip amber">اتصال پروتکل در حال توسعه</span></div>
+<div class="filters"><span class="filter active">همه موقعیت‌ها</span><span class="filter">نزدیک لیکوییدیشن</span><span class="filter">قابل تسویه</span><span class="filter">سودده</span></div>
+<div class="empty-state"><div class="empty-icon">⌁</div><b>هنوز موقعیت وامی بارگذاری نشده است</b><p>برای نمایش وام‌های واقعی باید ایندکسر رویدادهای پروتکل و خواندن وضعیت حساب‌ها روی Base متصل شود. این صفحه داده ساختگی نشان نمی‌دهد.</p></div>
+<div class="table-wrap"><table><thead><tr><th>پروتکل</th><th>دارایی بدهی</th><th>وثیقه</th><th>Health Factor</th><th>پاداش تخمینی</th><th>سود خالص</th><th>وضعیت</th></tr></thead><tbody><tr><td colspan="7" class="empty-row">منتظر داده معتبر از قراردادهای وام‌دهی Base</td></tr></tbody></table></div>
+</section>
+<section class="grid-two">
+<section class="panel"><div class="panel-head"><div><span class="eyebrow">PAYOUT WALLET</span><h2>کیف پول دریافت سود</h2></div><span class="chip">فقط آدرس عمومی</span></div>
+<form id="wallet-form" class="wallet-form"><label for="wallet-address">آدرس کیف پول روی Base</label><div class="wallet-input"><input id="wallet-address" type="text" inputmode="text" placeholder="0x..." autocomplete="off"><button class="primary" type="submit">ذخیره آدرس</button></div><small id="wallet-status">آدرس فقط در همین مرورگر ذخیره می‌شود؛ کلید خصوصی وارد نکن.</small></form>
+<div class="wallet-foot"><span>شبکه دریافت</span><b>Base (8453)</b></div></section>
+<section class="panel"><div class="panel-head"><div><span class="eyebrow">EXECUTION PIPELINE</span><h2>مراحل اجرای امن</h2></div></div>
+<div class="steps"><div class="step done"><i>1</i><span><b>کشف وام‌ها</b><small>در انتظار اتصال ایندکسر</small></span></div><div class="step"><i>2</i><span><b>بررسی سلامت و سود</b><small>Health Factor و هزینه‌های واقعی</small></span></div><div class="step"><i>3</i><span><b>شبیه‌سازی فلش‌لون</b><small>Base fork و بررسی بازپرداخت</small></span></div><div class="step"><i>4</i><span><b>تسویه و انتقال سود</b><small>غیرفعال تا تست و ممیزی</small></span></div></div></section>
+</section>
+<section class="panel"><div class="panel-head"><div><span class="eyebrow">ACTIVITY LOG</span><h2>گزارش آخرین بررسی‌ها</h2></div><span class="chip">محلی</span></div><div id="activity-log" class="activity-log"><div class="log-row"><i></i><span>برنامه بارگذاری شد؛ اتصال زنده به موتور لیکوییدیشن هنوز برقرار نیست.</span><time>اکنون</time></div></div></section>
+<details class="panel legacy"><summary>ابزار قبلی · اسکن قیمت و شبیه‌سازی آربیتراژ</summary>
+<section class="legacy-inner"><div class="section-head"><div><span class="eyebrow">DEX PRICE DATA</span><h2>اسکن استخرهای WETH / USDC</h2></div><span class="tag">DexScreener · Base</span></div><div class="scan-actions"><p id="scan-status" class="muted">برای دریافت قیمت‌های عمومی، اسکن را شروع کن.</p><button id="scan-btn" class="primary" type="button">اسکن قیمت‌ها</button></div><div id="pairs" class="pairs"><div class="empty">هنوز داده‌ای دریافت نشده است.</div></div><p class="footnote">اختلاف قیمت به‌تنهایی فرصت سودآور نیست.</p>
+<div class="section-head"><div><span class="eyebrow">SIMULATOR</span><h2>شبیه‌سازی سود آربیتراژ</h2></div></div>
+<form id="sim-form"><div class="fields"><label>قیمت خرید<input id="buy-price" type="number" min="0" step="any" required></label><label>قیمت فروش<input id="sell-price" type="number" min="0" step="any" required></label><label>مقدار WETH<input id="amount" type="number" min="0" step="any" value="0.1" required></label><label>کارمزد کل (%)<input id="fees" type="number" min="0" step="any" value="0.15" required></label><label>لغزش (%)<input id="slippage" type="number" min="0" step="any" value="0.30" required></label><label>گس تخمینی ($)<input id="gas" type="number" min="0" step="any" value="0.10" required></label></div><div class="actions"><button class="primary" type="submit">محاسبه سود</button><button class="secondary" type="reset" id="reset-btn">پاک کردن</button></div></form>
+<section class="results" id="results" aria-live="polite"><div class="result-top"><div><span class="eyebrow">SIMULATION RESULT</span><h2 id="result-title">منتظر ورود اطلاعات</h2></div><span id="result-state" class="state neutral">بدون محاسبه</span></div><div class="profit" id="net-profit">— <small>USD</small></div><div class="metrics"><div><span>سود ناخالص</span><strong id="gross">—</strong></div><div><span>هزینه کل</span><strong id="costs">—</strong></div><div><span>بازده خالص</span><strong id="roi">—</strong></div></div><p class="result-note" id="result-note">محاسبه فقط تخمینی است.</p></section>
+<div class="section-head"><h2>سوابق شبیه‌سازی</h2><button id="clear-history" class="text-btn" type="button">پاک‌کردن سوابق</button></div><div id="history" class="history-empty">هنوز شبیه‌سازی ثبت نشده است.</div></section></details>
+<footer><span>BASE LIQUIDATOR</span><span>Monitor UI · Base Chain 8453</span></footer>
+</main><script type="module" src="app.js"></script></body></html>
