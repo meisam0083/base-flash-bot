@@ -1,1 +1,15 @@
-{"name":"base-flash-bot","version":"0.2.0","private":true,"type":"module","description":"Read-only Base DEX pool scanner and arbitrage simulator","scripts":{"test":"node --test"},"engines":{"node":">=20"}}
+{
+  "name": "base-liquidator",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Aave V3 Base liquidation discovery monitor with safe read-only operation",
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "viem": "^2.21.0"
+  }
+}
