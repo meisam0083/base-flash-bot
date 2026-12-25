@@ -25,6 +25,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method!=='GET') return json(res,405,{error:'Method not allowed'});
   const relative=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
+  if (relative.split(/[\\/]+/).some(part=>['.data','.git','.github','node_modules'].includes(part))) return json(res,404,{error:'Not found'});
   const file=path.resolve(root,relative);
   if(!file.startsWith(root+path.sep)) return json(res,403,{error:'Forbidden'});
   try {const body=await fs.readFile(file);res.writeHead(200,{'content-type':mime[path.extname(file)]||'application/octet-stream','cache-control':'no-cache'});res.end(body);}
