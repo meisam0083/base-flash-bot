@@ -7,19 +7,19 @@
 <title>Base Liquidator | رصد وام‌ها</title><link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="topbar"><a class="brand" href="#"><span class="brand-mark">B</span><span><b>BASE LIQUIDATOR</b><small>سامانه رصد وام و لیکوییدیشن</small></span></a><div class="top-meta"><span class="network"><i></i> Base Mainnet</span><span class="live-pill">● حالت مشاهده</span></div></header>
+<header class="topbar"><a class="brand" href="#"><span class="brand-mark">B</span><span><b>BASE LIQUIDATOR</b><small>سامانه رصد وام و لیکوییدیشن</small></span></a><div class="top-meta"><span class="network"><i></i> Base Mainnet</span><span class="live-pill" id="engine-mode">● اتصال در انتظار تنظیم</span></div></header>
 <main class="wrap">
 <section class="hero"><div><div class="eyebrow">DEFI LIQUIDATION MONITOR</div><h1>مرکز رصد وام‌های وثیقه‌دار</h1><p>شناسایی موقعیت‌های نزدیک لیکوییدیشن، برآورد پاداش و محاسبه سود خالص</p></div><div class="hero-side"><span class="status-dot"></span><div><b>موتور رصد</b><small>در انتظار اتصال به پروتکل و نود Base</small></div></div></section>
 <section class="stats-grid">
-<article class="stat-card"><span>وضعیت اتصال شبکه</span><strong class="stat-value">آماده اتصال</strong><small>Chain ID: 8453 · Base</small></article>
-<article class="stat-card"><span>آخرین بلاک بررسی‌شده</span><strong class="stat-value">—</strong><small>پس از اتصال RPC نمایش داده می‌شود</small></article>
-<article class="stat-card"><span>وام‌های رصدشده</span><strong class="stat-value">—</strong><small>هنوز داده زنده‌ای دریافت نشده</small></article>
-<article class="stat-card accent"><span>فرصت‌های سودده</span><strong class="stat-value">—</strong><small>پس از محاسبه هزینه و سود خالص</small></article>
+<article class="stat-card"><span>وضعیت اتصال شبکه</span><strong class="stat-value" id="network-status">در انتظار سرور</strong><small>Chain ID: 8453 · Base</small></article>
+<article class="stat-card"><span>آخرین بلاک بررسی‌شده</span><strong class="stat-value" id="latest-block">—</strong><small>آخرین بلاک خوانده‌شده</small></article>
+<article class="stat-card"><span>وام‌های رصدشده</span><strong class="stat-value" id="loan-count">—</strong><small>آدرس‌های بررسی‌شده نزدیک آستانه</small></article>
+<article class="stat-card accent"><span>فرصت‌های سودده</span><strong class="stat-value" id="opportunity-count">—</strong><small>کاندیدا؛ سود هنوز تأیید نشده</small></article>
 </section>
-<section class="panel monitor-panel"><div class="panel-head"><div><span class="eyebrow">LOAN WATCHLIST</span><h2>فهرست وام‌ها و آستانه لیکوییدیشن</h2></div><span class="chip amber">اتصال پروتکل در حال توسعه</span></div>
+<section class="panel monitor-panel"><div class="panel-head"><div><span class="eyebrow">LOAN WATCHLIST</span><h2>فهرست وام‌ها و آستانه لیکوییدیشن</h2></div><span class="chip amber" id="protocol-status">Aave V3 · حالت فقط‌خواندنی</span></div>
 <div class="filters"><span class="filter active">همه موقعیت‌ها</span><span class="filter">نزدیک لیکوییدیشن</span><span class="filter">قابل تسویه</span><span class="filter">سودده</span></div>
-<div class="empty-state"><div class="empty-icon">⌁</div><b>هنوز موقعیت وامی بارگذاری نشده است</b><p>برای نمایش وام‌های واقعی باید ایندکسر رویدادهای پروتکل و خواندن وضعیت حساب‌ها روی Base متصل شود. این صفحه داده ساختگی نشان نمی‌دهد.</p></div>
-<div class="table-wrap"><table><thead><tr><th>پروتکل</th><th>دارایی بدهی</th><th>وثیقه</th><th>Health Factor</th><th>پاداش تخمینی</th><th>سود خالص</th><th>وضعیت</th></tr></thead><tbody><tr><td colspan="7" class="empty-row">منتظر داده معتبر از قراردادهای وام‌دهی Base</td></tr></tbody></table></div>
+<div class="empty-state" id="loan-empty"><div class="empty-icon">⌁</div><b>در انتظار داده واقعی Aave V3</b><p>با تنظیم RPC و بلاک شروع ایندکس روی سرور، موقعیت‌ها از قراردادهای Base خوانده می‌شوند. هیچ داده ساختگی نمایش داده نمی‌شود.</p></div>
+<div class="table-wrap"><table><thead><tr><th>پروتکل</th><th>دارایی بدهی</th><th>وثیقه</th><th>Health Factor</th><th>پاداش تخمینی</th><th>سود خالص</th><th>وضعیت</th></tr></thead><tbody id="loan-rows"><tr><td colspan="7" class="empty-row">منتظر اتصال موتور خواندنی Aave V3</td></tr></tbody></table></div>
 </section>
 <section class="grid-two">
 <section class="panel"><div class="panel-head"><div><span class="eyebrow">PAYOUT WALLET</span><h2>کیف پول دریافت سود</h2></div><span class="chip">فقط آدرس عمومی</span></div>
@@ -28,7 +28,7 @@
 <section class="panel"><div class="panel-head"><div><span class="eyebrow">EXECUTION PIPELINE</span><h2>مراحل اجرای امن</h2></div></div>
 <div class="steps"><div class="step done"><i>1</i><span><b>کشف وام‌ها</b><small>در انتظار اتصال ایندکسر</small></span></div><div class="step"><i>2</i><span><b>بررسی سلامت و سود</b><small>Health Factor و هزینه‌های واقعی</small></span></div><div class="step"><i>3</i><span><b>شبیه‌سازی فلش‌لون</b><small>Base fork و بررسی بازپرداخت</small></span></div><div class="step"><i>4</i><span><b>تسویه و انتقال سود</b><small>غیرفعال تا تست و ممیزی</small></span></div></div></section>
 </section>
-<section class="panel"><div class="panel-head"><div><span class="eyebrow">ACTIVITY LOG</span><h2>گزارش آخرین بررسی‌ها</h2></div><span class="chip">محلی</span></div><div id="activity-log" class="activity-log"><div class="log-row"><i></i><span>برنامه بارگذاری شد؛ اتصال زنده به موتور لیکوییدیشن هنوز برقرار نیست.</span><time>اکنون</time></div></div></section>
+<section class="panel"><div class="panel-head"><div><span class="eyebrow">ACTIVITY LOG</span><h2>گزارش آخرین بررسی‌ها</h2></div><span class="chip">وضعیت اتصال زنده</span></div><div id="activity-log" class="activity-log"><div class="log-row"><i></i><span>برنامه بارگذاری شد؛ اتصال زنده به موتور لیکوییدیشن هنوز برقرار نیست.</span><time>اکنون</time></div></div></section>
 <details class="panel legacy"><summary>ابزار قبلی · اسکن قیمت و شبیه‌سازی آربیتراژ</summary>
 <section class="legacy-inner"><div class="section-head"><div><span class="eyebrow">DEX PRICE DATA</span><h2>اسکن استخرهای WETH / USDC</h2></div><span class="tag">DexScreener · Base</span></div><div class="scan-actions"><p id="scan-status" class="muted">برای دریافت قیمت‌های عمومی، اسکن را شروع کن.</p><button id="scan-btn" class="primary" type="button">اسکن قیمت‌ها</button></div><div id="pairs" class="pairs"><div class="empty">هنوز داده‌ای دریافت نشده است.</div></div><p class="footnote">اختلاف قیمت به‌تنهایی فرصت سودآور نیست.</p>
 <div class="section-head"><div><span class="eyebrow">SIMULATOR</span><h2>شبیه‌سازی سود آربیتراژ</h2></div></div>
