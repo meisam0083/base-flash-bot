@@ -31,11 +31,11 @@ test('does not label non-USD oracle base currency as USD',async()=>{
 
 test('retains reserve bonus when collateral is outside the active E-Mode category',async()=>{
  const pool='0x00000000000000000000000000000000000000f0',provider='0x00000000000000000000000000000000000000f1',oracle='0x00000000000000000000000000000000000000f2';
- const client={readContract:async({address,functionName})=>{
+ const client={readContract:async({address,functionName,args=[]})=>{
   if(address===provider)return oracle;if(address===oracle&&functionName==='BASE_CURRENCY')return '0x0000000000000000000000000000000000000000';
   if(address===oracle&&functionName==='BASE_CURRENCY_UNIT')return 100000000n;if(address===pool&&functionName==='getUserEMode')return 1n;
   if(address===pool&&functionName==='getEModeCategoryData')return {ltv:8000,liquidationThreshold:8500,liquidationBonus:10100,priceSource:'0x0000000000000000000000000000000000000000',label:'Stablecoins'};
-  if(address===oracle&&functionName==='getAssetPrice'&&args?.[0]==='0x00000000000000000000000000000000000000a1')return 250000000000n;
+  if(address===oracle&&functionName==='getAssetPrice'&&args[0]==='0x00000000000000000000000000000000000000a1')return 250000000000n;
   throw new Error('Unexpected mock call '+functionName);
  }};
  const result=await fetchAaveRiskData(client,'0x0000000000000000000000000000000000000001',[{asset:'0x00000000000000000000000000000000000000a1',reserveEModeCategoryId:2,collateralEnabled:true,reserveLiquidationBonusBps:10500}],pool,provider);
