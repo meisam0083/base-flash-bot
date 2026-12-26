@@ -133,11 +133,19 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
               try {
                 row.positions = await fetchUserReservePositions(client, addresses[index], AAVE_POOL_BASE);
                 row.reservePositionReadComplete = true;
-                row.riskData = await fetchAaveRiskData(client, addresses[index], row.positions, AAVE_POOL_BASE, AAVE_POOL_ADDRESSES_PROVIDER_BASE);
               } catch (positionError) {
                 row.positions = [];
                 row.reservePositionReadComplete = false;
                 row.positionDataError = positionError.message || String(positionError);
+              }
+              if (row.reservePositionReadComplete) {
+                try {
+                  row.riskData = await fetchAaveRiskData(client, addresses[index], row.positions, AAVE_POOL_BASE, AAVE_POOL_ADDRESSES_PROVIDER_BASE);
+                  row.riskDataReadComplete = true;
+                } catch (riskError) {
+                  row.riskDataReadComplete = false;
+                  row.riskDataError = riskError.message || String(riskError);
+                }
               }
               rows.push(row);
             }
