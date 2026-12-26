@@ -2,7 +2,7 @@ name: Full CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/netlify-scheduled-scan']
   pull_request:
     branches: [main]
   workflow_dispatch:
