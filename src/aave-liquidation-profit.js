@@ -5,6 +5,7 @@ const BPS = 10_000n;
 const WAD = 10n ** 18n;
 const CLOSE_FACTOR_HF_THRESHOLD = 95n * 10n ** 16n;
 const DEFAULT_CLOSE_FACTOR_BPS = 5_000n;
+const MAX_CLOSE_FACTOR_BPS = 10_000n;
 const QUOTE_FEES = [100, 500, 3000, 10000];
 
 const poolExecutionAbi = [{type:'function',name:'FLASHLOAN_PREMIUM_TOTAL',stateMutability:'view',inputs:[],outputs:[{name:'',type:'uint128'}]}];
