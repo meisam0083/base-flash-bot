@@ -130,10 +130,10 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
             if (row.debtUsd > 0 && row.healthFactor < 1.2) {
               try {
                 row.positions = await fetchUserReservePositions(client, addresses[index], AAVE_POOL_BASE);
-                row.positionDataComplete = true;
+                row.reservePositionReadComplete = true;
               } catch (positionError) {
                 row.positions = [];
-                row.positionDataComplete = false;
+                row.reservePositionReadComplete = false;
                 row.positionDataError = positionError.message || String(positionError);
               }
               rows.push(row);
