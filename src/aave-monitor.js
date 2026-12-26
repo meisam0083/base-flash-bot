@@ -25,7 +25,7 @@ export const formatAccount = (address, data) => {
   return { protocol:'Aave V3', chainId:BASE_CHAIN_ID, borrower:address, collateralUsd:toNumber(collateral), debtUsd:toNumber(debt), healthFactor, healthFactorRaw:BigInt(hf).toString(), status: healthFactor < 1 ? 'liquidatable-candidate' : healthFactor < 1.1 ? 'near-liquidation' : 'healthy', verifiedAt:new Date().toISOString(), executionEnabled:false };
 };
 
-export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.resolve('.data/aave-index.json'), confirmations=2, chunkSize=1500n, maxChunksPerTick=4}={}) {
+export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.resolve('.data/aave-index.json'), stateStore=null, scanOnGetLoans=true, confirmations=2, chunkSize=1500n, maxChunksPerTick=4, l1DataBytes=2048, slippageBps=100, liquidationGasUnits=700000n}={}) {
   if (startBlock === undefined || startBlock === null) throw new Error('AAVE_START_BLOCK is required: set the verified Aave Base Pool deployment block before indexing.');
   const initialStartBlock = BigInt(startBlock);
   if (initialStartBlock < 0n) throw new Error('AAVE_START_BLOCK must be zero or a positive block number.');
@@ -49,9 +49,14 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
 
   async function loadState() {
     if (loaded) return;
-    if (!stateFile) { loaded = true; return; }
-    try {
-      const saved = JSON.parse(await fs.readFile(stateFile,'utf8'));
+    let saved = null;
+    if (stateStore) {
+      saved = await stateStore.get('index', { type: 'json' });
+    } else if (stateFile) {
+      try { saved = JSON.parse(await fs.readFile(stateFile, 'utf8')); }
+      catch (error) { if (error.code !== 'ENOENT') throw error; }
+    }
+    if (saved) {
       if (saved.version !== 1 || saved.chainId !== BASE_CHAIN_ID || saved.pool?.toLowerCase() !== AAVE_POOL_BASE.toLowerCase()) {
         throw new Error('Stored Aave index state does not match this network or Pool.');
       }
@@ -59,23 +64,25 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
       const savedCursor = BigInt(saved.nextBlock);
       if (savedCursor < initialStartBlock) throw new Error('Stored index cursor is invalid.');
       cursor = savedCursor;
+      latestBlock = saved.latestBlock == null ? null : String(saved.latestBlock);
       for (const address of saved.candidates || []) {
         if (typeof address === 'string' && /^0x[0-9a-fA-F]{40}$/.test(address)) candidates.add(address.toLowerCase());
       }
-      loaded = true;
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      loaded = true;
     }
+    loaded = true;
   }
 
   async function saveState(nextBlock) {
+    const snapshot = {version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:initialStartBlock.toString(),nextBlock:nextBlock.toString(),latestBlock,candidates:[...candidates]};
+    if (stateStore) {
+      await stateStore.setJSON('index', snapshot);
+      return;
+    }
     if (!stateFile) return;
     const directory = path.dirname(stateFile);
     await fs.mkdir(directory,{recursive:true});
-    const snapshot = JSON.stringify({version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:initialStartBlock.toString(),nextBlock:nextBlock.toString(),candidates:[...candidates]});
     const temporary = stateFile + '.tmp';
-    await fs.writeFile(temporary,snapshot,{encoding:'utf8',mode:0o600});
+    await fs.writeFile(temporary,JSON.stringify(snapshot),{encoding:'utf8',mode:0o600});
     await fs.rename(temporary,stateFile);
   }
 
@@ -113,7 +120,8 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
   }
 
   async function getLoans() {
-    await tick();
+    if (scanOnGetLoans) await tick();
+    else await loadState();
     if (Date.now() - cachedLoansAt < 15_000) return cachedLoans;
     if (loanRefreshPromise) return loanRefreshPromise;
     loanRefreshPromise = (async () => {
@@ -171,7 +179,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
                           poolAddress:AAVE_POOL_BASE,
                           oracleAddress:row.riskData.oracleAddress,
                           blockNumber:snapshotBlock,
-                          l1DataBytes:Number(process.env.BASE_L1_DATA_BYTES || 2048)
+                          l1DataBytes:Number(l1DataBytes)
                         });
                       }
                       const costContext = await liquidationCostContextPromise;
@@ -180,8 +188,8 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
                         oracleAddress:row.riskData.oracleAddress,
                         blockNumber:snapshotBlock,
                         costContext,
-                        slippageBps:Number(process.env.LIQUIDATION_SLIPPAGE_BPS || 100),
-                        liquidationGasUnits:BigInt(process.env.LIQUIDATION_GAS_UNITS || 700000)
+                        slippageBps:Number(slippageBps),
+                        liquidationGasUnits:BigInt(liquidationGasUnits)
                       });
                       row.liquidationAnalysisStatus = 'estimated-read-only';
                     } catch (analysisError) {
@@ -216,6 +224,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
   }
   return {
     getStatus:()=>({chainId:BASE_CHAIN_ID,network:'Base Mainnet',protocol:'Aave V3',pool:AAVE_POOL_BASE,latestBlock,indexedThrough:cursor>initialStartBlock?(cursor-1n).toString():null,nextBlock:cursor.toString(),candidateCount:candidates.size,accountsChecked,accountReadErrors,lastAccountReadAt,ready:!lastError && latestBlock!==null && loaded,error:lastError,mode:'read-only',executionEnabled:false,chunksProcessedLastTick,catchUpRemainingBlocks:latestBlock!==null && cursor<=BigInt(latestBlock)?(BigInt(latestBlock)-cursor+1n).toString():'0'}),
+    initialize:loadState,
     getLoans,
     tick
   };
