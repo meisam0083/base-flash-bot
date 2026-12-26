@@ -21,7 +21,7 @@ export default async () => {
   try {
     const monitor = createNetlifyMonitor();
     await monitor.tick();
-    const batchSize = Math.max(1, Math.min(40, Number(env('AAVE_LOAN_BATCH_SIZE', '8')) || 8));
+    const batchSize = Math.max(1, Math.min(40, Number(env('AAVE_LOAN_BATCH_SIZE', '4')) || 4));
     const batchLoans = await monitor.getLoans({ maxAccounts: batchSize });
     const checkedAddresses = monitor.getLastBatchAddresses();
     const previous = await store.get('loans-snapshot', { type: 'json', consistency: 'strong' });
