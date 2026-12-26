@@ -52,7 +52,7 @@ jobs:
 
       - name: Upload application artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: base-liquidator-app
           path: base-liquidator-app.zip
