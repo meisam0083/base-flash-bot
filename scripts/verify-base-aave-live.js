@@ -5,6 +5,10 @@ const RPC = process.env.BASE_RPC_URL || 'https://base-rpc.publicnode.com';
 const POOL = '0xa238dd80c259a72e81d7e4664a9801593f98d1c5';
 const PROVIDER = '0xe20fcbdbffc4dd138ce8b2e6fbb6cb49777ad64d';
 const ZERO = '0x0000000000000000000000000000000000000000';
+const QUOTER = '0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a';
+const WETH = '0x4200000000000000000000000000000000000006';
+const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const L1_ORACLE = '0x420000000000000000000000000000000000000F';
 const client = createPublicClient({ chain: base, transport: http(RPC, { timeout: 30_000, retryCount: 2 }) });
 
 const providerAbi = [
@@ -34,7 +38,10 @@ const tokenAbi = [
  {type:'function',name:'decimals',stateMutability:'view',inputs:[],outputs:[{name:'',type:'uint8'}]},
  {type:'function',name:'symbol',stateMutability:'view',inputs:[],outputs:[{name:'',type:'string'}]}
 ];
-const checks = [];
+
+const quoterAbi = [{type:'function',name:'quoteExactInputSingle',stateMutability:'nonpayable',inputs:[{name:'params',type:'tuple',components:[{name:'tokenIn',type:'address'},{name:'tokenOut',type:'address'},{name:'amountIn',type:'uint256'},{name:'fee',type:'uint24'},{name:'sqrtPriceLimitX96',type:'uint160'}]}],outputs:[{name:'amountOut',type:'uint256'},{name:'sqrtPriceX96After',type:'uint160'},{name:'initializedTicksCrossed',type:'uint32'},{name:'gasEstimate',type:'uint256'}]}];
+const l1Abi = [{type:'function',name:'getL1Fee',stateMutability:'view',inputs:[{name:'data',type:'bytes'}],outputs:[{name:'',type:'uint256'}]}];
+\nconst checks = [];
 const check = (name, ok, detail) => { checks.push({name,ok,detail}); console.log((ok?'PASS':'FAIL')+' '+name+': '+detail); };
 const address = (x) => typeof x === 'string' && /^0x[0-9a-fA-F]{40}$/.test(x);
 try {
@@ -55,6 +62,27 @@ try {
  const oracleCode = await client.getBytecode({address:oracle,blockTag:'latest'});
  check('oracle-bytecode', !!oracleCode && oracleCode !== '0x', oracleCode ? oracleCode.slice(0,18)+'…' : 'no code');
  if (!oracleCode || oracleCode === '0x') throw new Error('Oracle has no deployed bytecode');
+ const [flashPremium,gasPrice,quoterCode,l1OracleCode] = await Promise.all([
+  client.readContract({address:POOL,abi:poolAbi,functionName:'FLASHLOAN_PREMIUM_TOTAL'}),
+  client.getGasPrice(),
+  client.getBytecode({address:QUOTER,blockTag:'latest'}),
+  client.getBytecode({address:L1_ORACLE,blockTag:'latest'})
+ ]);
+ check('flashloan-premium',flashPremium>=0n && flashPremium<1000n,flashPremium.toString()+' bps');
+ check('base-gas-price',gasPrice>0n,gasPrice.toString()+' wei');
+ check('uniswap-quoter-v2-bytecode',!!quoterCode&&quoterCode!=='0x',quoterCode?quoterCode.slice(0,18)+'…':'no code');
+ check('base-l1-gas-oracle-bytecode',!!l1OracleCode&&l1OracleCode!=='0x',l1OracleCode?l1OracleCode.slice(0,18)+'…':'no code');
+ if(!quoterCode||quoterCode==='0x'||!l1OracleCode||l1OracleCode==='0x')throw new Error('DEX quoter or Base L1 gas oracle missing');
+ const l1Fee=await client.readContract({address:L1_ORACLE,abi:l1Abi,functionName:'getL1Fee',args:['0x'+'ff'.repeat(128)]});
+ check('base-l1-data-fee',l1Fee>=0n,l1Fee.toString()+' wei for synthetic 128-byte payload');
+ let bestSwapQuote=0n,bestSwapFee=0,bestSwapGas=0n;
+ for(const fee of [100,500,3000,10000]){
+  try{
+   const q=await client.readContract({address:QUOTER,abi:quoterAbi,functionName:'quoteExactInputSingle',args:[{tokenIn:WETH,tokenOut:USDC,amountIn:1000000000000000n,fee,sqrtPriceLimitX96:0n}]});
+   if(q[0]>bestSwapQuote){bestSwapQuote=q[0];bestSwapFee=fee;bestSwapGas=q[3];}
+  }catch{}
+ }
+ check('uniswap-weth-usdc-live-quote',bestSwapQuote>0n,'amountOut='+bestSwapQuote+' fee='+bestSwapFee+' gasEstimate='+bestSwapGas);
  const [baseCurrency,baseCurrencyUnit,reserves] = await Promise.all([
   client.readContract({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY'}),
   client.readContract({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY_UNIT'}),
