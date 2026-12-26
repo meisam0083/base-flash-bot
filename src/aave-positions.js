@@ -27,7 +27,7 @@ const formatUnitsExact=(value,decimals)=>{
  return fraction?whole+'.'+fraction:whole;
 };
 export async function fetchUserReservePositions(client,user,poolAddress,{blockNumber}={}){
- const read=args=>read({...args,...(blockNumber!==undefined?{blockNumber}:{})});
+ const read=args=>client.readContract({...args,...(blockNumber!==undefined?{blockNumber}:{})});
  const reserves=await read({address:poolAddress,abi:poolReadAbi,functionName:'getReservesList'});
  const userConfig=await read({address:poolAddress,abi:poolReadAbi,functionName:'getUserConfiguration',args:[user]});
  const bitmap=asBigInt(userConfig),positions=[];
