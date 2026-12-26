@@ -26,21 +26,22 @@ const formatUnitsExact=(value,decimals)=>{
  const p=raw.padStart(decimals+1,'0'),whole=p.slice(0,-decimals),fraction=p.slice(-decimals).replace(/0+$/,'');
  return fraction?whole+'.'+fraction:whole;
 };
-export async function fetchUserReservePositions(client,user,poolAddress){
- const reserves=await client.readContract({address:poolAddress,abi:poolReadAbi,functionName:'getReservesList'});
- const userConfig=await client.readContract({address:poolAddress,abi:poolReadAbi,functionName:'getUserConfiguration',args:[user]});
+export async function fetchUserReservePositions(client,user,poolAddress,{blockNumber}={}){
+ const read=args=>read({...args,...(blockNumber!==undefined?{blockNumber}:{})});
+ const reserves=await read({address:poolAddress,abi:poolReadAbi,functionName:'getReservesList'});
+ const userConfig=await read({address:poolAddress,abi:poolReadAbi,functionName:'getUserConfiguration',args:[user]});
  const bitmap=asBigInt(userConfig),positions=[];
  for(let index=0;index<reserves.length;index++){
   const flags=decodeUserReserveFlags(bitmap,index);if(!flags.collateral&&!flags.borrowing)continue;
-  const asset=reserves[index],reserve=await client.readContract({address:poolAddress,abi:poolReadAbi,functionName:'getReserveData',args:[asset]});
+  const asset=reserves[index],reserve=await read({address:poolAddress,abi:poolReadAbi,functionName:'getReserveData',args:[asset]});
   const config=decodeReserveConfiguration(reserve.configuration),tokenReads=[];
-  tokenReads.push(flags.collateral&&reserve.aTokenAddress!==ZERO?client.readContract({address:reserve.aTokenAddress,abi:erc20ReadAbi,functionName:'balanceOf',args:[user]}):Promise.resolve(0n));
-  tokenReads.push(flags.borrowing&&reserve.stableDebtTokenAddress!==ZERO?client.readContract({address:reserve.stableDebtTokenAddress,abi:erc20ReadAbi,functionName:'balanceOf',args:[user]}):Promise.resolve(0n));
-  tokenReads.push(flags.borrowing&&reserve.variableDebtTokenAddress!==ZERO?client.readContract({address:reserve.variableDebtTokenAddress,abi:erc20ReadAbi,functionName:'balanceOf',args:[user]}):Promise.resolve(0n));
+  tokenReads.push(flags.collateral&&reserve.aTokenAddress!==ZERO?read({address:reserve.aTokenAddress,abi:erc20ReadAbi,functionName:'balanceOf',args:[user]}):Promise.resolve(0n));
+  tokenReads.push(flags.borrowing&&reserve.stableDebtTokenAddress!==ZERO?read({address:reserve.stableDebtTokenAddress,abi:erc20ReadAbi,functionName:'balanceOf',args:[user]}):Promise.resolve(0n));
+  tokenReads.push(flags.borrowing&&reserve.variableDebtTokenAddress!==ZERO?read({address:reserve.variableDebtTokenAddress,abi:erc20ReadAbi,functionName:'balanceOf',args:[user]}):Promise.resolve(0n));
   const [collateralRaw,stableDebtRaw,variableDebtRaw,symbol,tokenDecimals]=await Promise.all([
    tokenReads[0],tokenReads[1],tokenReads[2],
-   client.readContract({address:asset,abi:erc20ReadAbi,functionName:'symbol'}),
-   client.readContract({address:asset,abi:erc20ReadAbi,functionName:'decimals'})
+   read({address:asset,abi:erc20ReadAbi,functionName:'symbol'}),
+   read({address:asset,abi:erc20ReadAbi,functionName:'decimals'})
   ]);
   if(Number(tokenDecimals)!==config.decimals)throw new Error('Reserve decimals mismatch for '+asset+': configuration='+config.decimals+', token='+tokenDecimals);
   positions.push({asset,reserveId:Number(reserve.id),reserveEModeCategoryId:config.eModeCategoryId,symbol,decimals:config.decimals,collateralEnabled:flags.collateral,borrowing:flags.borrowing,collateralAmount:formatUnitsExact(collateralRaw,config.decimals),stableDebtAmount:formatUnitsExact(stableDebtRaw,config.decimals),variableDebtAmount:formatUnitsExact(variableDebtRaw,config.decimals),totalDebtAmount:formatUnitsExact(stableDebtRaw+variableDebtRaw,config.decimals),collateralRaw:collateralRaw.toString(),stableDebtRaw:stableDebtRaw.toString(),variableDebtRaw:variableDebtRaw.toString(),reserveLtvBps:config.ltvBps,reserveLiquidationThresholdBps:config.liquidationThresholdBps,reserveLiquidationBonusBps:config.liquidationBonusBps,effectiveLiquidationBonusVerified:false,liquidationBonusNote:'effective E-Mode parameters are populated by the risk-data reader',reserveActive:config.active,reserveFrozen:config.frozen,reservePaused:config.paused,debtCoverage:'stable-and-variable'});
