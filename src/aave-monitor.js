@@ -113,6 +113,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
         cursor = nextBlock;
         chunksProcessedLastTick++;
       }
+      if (chunksProcessedLastTick === 0) await saveState(cursor);
       lastError = null;
     } catch (error) {
       lastError = error.message || String(error);
