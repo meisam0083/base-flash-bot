@@ -42,3 +42,11 @@ Do not infer protocol support from a brand name. Each integration must be pinned
 
 ## Current status
 Specification only. The existing app remains a read-only DEX scanner. The next code milestone is a backend Aave-on-Base discovery adapter and deterministic profitability tests; no wallet signing or live transactions are included in that milestone.
+
+
+## Current read-only discovery limitations
+- The historical candidate set is still reconstructed from Pool events starting at the configured AAVE_START_BLOCK. The indexer must finish catching up, and Pool-only logs can miss edge cases such as aToken transfers to a new owner. Do not describe the candidate list as a guaranteed complete list of all active borrowers.
+- Reserve balances are read from the aToken and debt-token contracts. The current reader reports both stable and variable debt token balances, but the account Health Factor from Pool remains the authoritative aggregate risk indicator.
+- The displayed reserve liquidation bonus is the reserve configuration value. A user's E-Mode category can override liquidation parameters; the effective E-Mode bonus and category-specific collateral/debt rules are not yet applied. The reader explicitly marks the effective bonus as unverified.
+- Per-asset USD valuation through the market oracle, exact liquidation close-factor/debt-to-cover computation, protocol fees, swap quotes, gas and net-profit calculations remain outstanding.
+- A candidate with Health Factor below 1.2 is a monitoring candidate only. It is not necessarily liquidatable, and eligibility must be rechecked immediately before any future transaction.
