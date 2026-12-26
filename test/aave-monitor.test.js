@@ -218,3 +218,34 @@ test('persists and restores the Aave index through an async storage adapter',asy
   assert.deepEqual(secondRanges,[[9n,10n]]);
   assert.equal(values.get('index').nextBlock,'11');
 });
+
+
+test('scheduled loan batches rotate through candidates and persist their cursor',async()=>{
+  const values=new Map();
+  const addresses=Array.from({length:3},(_,i)=>'0x'+(i+1).toString(16).padStart(40,'0'));
+  const stateStore={
+    get:async key=>values.has(key)?structuredClone(values.get(key)):null,
+    setJSON:async(key,value)=>{values.set(key,structuredClone(value));return {modified:true};}
+  };
+  const seen=[];
+  const client={
+    getChainId:async()=>BASE_CHAIN_ID,
+    getBlockNumber:async()=>100n,
+    getLogs:async()=>[],
+    readContract:async({functionName,args})=>{
+      if(functionName!=='getUserAccountData')throw new Error('Unexpected read');
+      seen.push(args[0]);
+      return [200000000n,100000000n,0n,0n,0n,1500000000000000000n];
+    }
+  };
+  values.set('index',{version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:'1',nextBlock:'101',latestBlock:'100',loanCursor:0,candidates:addresses});
+  const first=createMonitor({startBlock:1n,publicClient:client,stateFile:null,stateStore});
+  await first.getLoans({maxAccounts:2});
+  assert.deepEqual(first.getLastBatchAddresses(),addresses.slice(0,2));
+  assert.equal(values.get('index').loanCursor,2);
+  const second=createMonitor({startBlock:1n,publicClient:client,stateFile:null,stateStore});
+  await second.getLoans({maxAccounts:2});
+  assert.deepEqual(second.getLastBatchAddresses(),[addresses[2],addresses[0]]);
+  assert.equal(values.get('index').loanCursor,1);
+  assert.equal(seen.length,4);
+});
