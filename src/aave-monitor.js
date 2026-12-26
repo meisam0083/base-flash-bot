@@ -2,6 +2,7 @@ import { createPublicClient, http, parseAbiItem, decodeEventLog } from 'viem';
 import { base } from 'viem/chains';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fetchUserReservePositions } from './aave-positions.js';
 
 export const BASE_CHAIN_ID = 8453;
 export const AAVE_POOL_BASE = '0xA238Dd80C259a72e81d7e4664a9801593F98d1c5';
@@ -126,7 +127,17 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
             const data = await client.readContract({address:AAVE_POOL_BASE,abi:poolAbi,functionName:'getUserAccountData',args:[addresses[index]]});
             checked++;
             const row = formatAccount(addresses[index],data);
-            if (row.debtUsd > 0 && row.healthFactor < 1.2) rows.push(row);
+            if (row.debtUsd > 0 && row.healthFactor < 1.2) {
+              try {
+                row.positions = await fetchUserReservePositions(client, addresses[index], AAVE_POOL_BASE);
+                row.positionDataComplete = true;
+              } catch (positionError) {
+                row.positions = [];
+                row.positionDataComplete = false;
+                row.positionDataError = positionError.message || String(positionError);
+              }
+              rows.push(row);
+            }
           } catch { failures++; }
         }
       };
