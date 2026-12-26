@@ -7,6 +7,10 @@ on:
       - 'scripts/verify-base-aave-live.js'
       - '.github/workflows/base-live-verification.yml'
       - 'package.json'
+      - 'src/aave-monitor.js'
+      - 'src/aave-positions.js'
+      - 'src/aave-risk-data.js'
+      - 'test/aave-*.test.js'
   workflow_dispatch:
 
 permissions:
