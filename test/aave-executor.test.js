@@ -15,7 +15,7 @@ const loan=[{
   liquidationAnalysisStatus:'estimated-read-only',
   liquidationOpportunities:[{
     borrower,collateralAsset:collateral,debtAsset:debt,profitable:true,
-    actualDebtToCoverRaw:'1000000',minAmountOutAfterSlippageRaw:'1200000',
+    forkSimulationPassed:true,actualDebtToCoverRaw:'1000000',minAmountOutAfterSlippageRaw:'1200000',
     netProfitRaw:'100000',gasCostDebtRaw:'10000',debtTokenDecimals:6,uniswapFeeTier:500
   }]
 }];
@@ -69,7 +69,7 @@ test('simulates before sending and uses the verified contract owner',async()=>{
   assert.ok(clients.calls.written);
   const params=clients.calls.simulated.args[0];
   assert.equal(params.borrower,borrower);
-  assert.equal(params.minProfit,'115001');
+  assert.equal(params.minProfit.toString(),'115001');
   assert.equal(params.deadline,1_800_000_060n);
 });
 
