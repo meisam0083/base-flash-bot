@@ -147,8 +147,13 @@ test('reconciles reserve-level values against Aave account totals at one pinned 
   const client={
     getChainId:async()=>BASE_CHAIN_ID,
     getBlockNumber:async()=>100n,
+    getGasPrice:async()=>1000000n,
+    getBytecode:async()=> '0x6000',
     getLogs:async()=>[],
     readContract:async({address,functionName,args=[],blockNumber})=>{
+      if(functionName==='FLASHLOAN_PREMIUM_TOTAL')return 5n;
+      if(functionName==='getL1Fee')return 1000n;
+      if(functionName==='getAssetPrice'&&args[0]==='0x4200000000000000000000000000000000000006')return 200000000000n;
       readBlocks.push(blockNumber);
       if(address===AAVE_POOL_BASE&&functionName==='getUserAccountData')return [100000000n,90000000n,0n,0n,0n,900000000000000000n];
       if(address===AAVE_POOL_BASE&&functionName==='getReservesList')return [asset];
@@ -176,5 +181,8 @@ test('reconciles reserve-level values against Aave account totals at one pinned 
   assert.equal(rows[0].valuationReconciliation.collateralDeltaBaseRaw,'0');
   assert.equal(rows[0].valuationReconciliation.debtDeltaBaseRaw,'0');
   assert.ok(readBlocks.every(block=>block===100n));
+  assert.equal(rows[0].liquidationAnalysisStatus,'estimated-read-only');
+  assert.equal(rows[0].liquidationOpportunities.length,1);
+  assert.equal(rows[0].liquidationOpportunities[0].executionEnabled,false);
   await fs.rm(dir,{recursive:true,force:true});
 });
