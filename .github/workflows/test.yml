@@ -38,7 +38,7 @@ jobs:
 
       - name: Check JavaScript syntax
         run: |
-          find . -type f -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -r -n1 node --check
+          find . -type f \( -name '*.js' -o -name '*.mjs' \) -not -path './node_modules/*' -print0 | xargs -0 -r -n1 node --check
 
       - name: Run automated tests
         run: npm test
