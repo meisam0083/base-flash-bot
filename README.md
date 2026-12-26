@@ -69,7 +69,7 @@ npm start
 
 ## Netlify: زمان‌بندی و ذخیره‌سازی پایدار
 
-پیکربندی Netlify در شاخه آزمایشی feat/netlify-scheduled-scan اضافه شده است:
+پیکربندی Netlify در شاخه آزمایشی feat/netlify-scheduled-scan اضافه شده است. در زمان build فقط فایل‌های رابط کاربری به public کپی می‌شوند تا کد Functions و سورس سرور داخل پوشه انتشار عمومی قرار نگیرند:
 
 - تابع زمان‌بندی‌شده netlify/functions/scan.mjs هر دقیقه (UTC) اجرا می‌شود و اسکن رویدادهای Aave را در batchهای محدود جلو می‌برد.
 - cursor، فهرست آدرس‌های کشف‌شده و آخرین بلاک در Netlify Blobs با consistency قوی ذخیره می‌شوند؛ فایل‌سیستم موقت و حافظه یک Function مبنای state نیستند.
