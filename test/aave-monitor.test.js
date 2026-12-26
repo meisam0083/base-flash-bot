@@ -129,3 +129,52 @@ test('retries loading a state file after a transient read failure',async()=>{
   assert.equal(monitor.getStatus().ready,true);
   await fs.rm(dir,{recursive:true,force:true});
 });
+
+
+test('reconciles reserve-level values against Aave account totals at one pinned block',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'base-liquidator-reconcile-'));
+  const stateFile=path.join(dir,'index.json');
+  const user='0x0000000000000000000000000000000000000001';
+  const asset='0x00000000000000000000000000000000000000a1';
+  const aToken='0x00000000000000000000000000000000000000a2';
+  const stableDebt='0x00000000000000000000000000000000000000a3';
+  const variableDebt='0x00000000000000000000000000000000000000a4';
+  const oracle='0x00000000000000000000000000000000000000f2';
+  const provider=AAVE_POOL_ADDRESSES_PROVIDER_BASE;
+  const config=(7500n)|(8000n<<16n)|(10500n<<32n)|(6n<<48n)|(1n<<56n);
+  await fs.writeFile(stateFile,JSON.stringify({version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:'1',nextBlock:'100',candidates:[user]}));
+  const readBlocks=[];
+  const client={
+    getChainId:async()=>BASE_CHAIN_ID,
+    getBlockNumber:async()=>100n,
+    getLogs:async()=>[],
+    readContract:async({address,functionName,args=[],blockNumber})=>{
+      readBlocks.push(blockNumber);
+      if(address===AAVE_POOL_BASE&&functionName==='getUserAccountData')return [100000000n,90000000n,0n,0n,0n,900000000000000000n];
+      if(address===AAVE_POOL_BASE&&functionName==='getReservesList')return [asset];
+      if(address===AAVE_POOL_BASE&&functionName==='getUserConfiguration')return {data:3n};
+      if(address===AAVE_POOL_BASE&&functionName==='getReserveData')return {configuration:{data:config},id:0n,aTokenAddress:aToken,stableDebtTokenAddress:stableDebt,variableDebtTokenAddress:variableDebt};
+      if(address===aToken&&functionName==='balanceOf')return 1000000n;
+      if(address===stableDebt&&functionName==='balanceOf')return 0n;
+      if(address===variableDebt&&functionName==='balanceOf')return 900000n;
+      if(address===asset&&functionName==='symbol')return 'USDC';
+      if(address===asset&&functionName==='decimals')return 6;
+      if(address===provider&&functionName==='getPriceOracle')return oracle;
+      if(address===oracle&&functionName==='BASE_CURRENCY')return '0x0000000000000000000000000000000000000000';
+      if(address===oracle&&functionName==='BASE_CURRENCY_UNIT')return 100000000n;
+      if(address===AAVE_POOL_BASE&&functionName==='getUserEMode')return 0n;
+      if(address===oracle&&functionName==='getAssetPrice'&&args[0]===asset)return 100000000n;
+      throw new Error('Unexpected mocked read '+functionName+' at '+address);
+    }
+  };
+  const monitor=createMonitor({startBlock:1n,publicClient:client,stateFile});
+  const rows=await monitor.getLoans();
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].riskDataReadComplete,true);
+  assert.equal(rows[0].valuationReconciliation.matches,true);
+  assert.equal(rows[0].valuationReconciliation.snapshotBlock,'100');
+  assert.equal(rows[0].valuationReconciliation.collateralDeltaBaseRaw,'0');
+  assert.equal(rows[0].valuationReconciliation.debtDeltaBaseRaw,'0');
+  assert.ok(readBlocks.every(block=>block===100n));
+  await fs.rm(dir,{recursive:true,force:true});
+});
