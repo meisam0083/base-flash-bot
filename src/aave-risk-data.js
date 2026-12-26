@@ -27,6 +27,17 @@ const asBigInt=value=>{
 };
 const asAddress=value=>typeof value==='string'?value:value?.[0] ?? value;
 const tupleField=(value,name,index)=>value?.[name] ?? value?.[index];
+const formatOraclePrice=(raw,unit)=>{
+  if(unit===0n) return null;
+  let decimals=0;
+  let scale=unit;
+  while(scale>1n && scale%10n===0n){decimals++;scale/=10n;}
+  if(scale!==1n) return null;
+  const padded=raw.toString().padStart(decimals+1,'0');
+  const whole=padded.slice(0,-decimals || undefined);
+  const fraction=decimals?padded.slice(-decimals).replace(/0+$/,''):'';
+  return fraction?whole+'.'+fraction:whole;
+};
 
 export async function fetchAaveRiskData(client,user,positions,poolAddress,providerAddress){
   const oracle=await client.readContract({address:providerAddress,abi:providerAbi,functionName:'getPriceOracle'});
@@ -58,7 +69,7 @@ export async function fetchAaveRiskData(client,user,positions,poolAddress,provid
       asset:position.asset,
       symbol:position.symbol,
       oraclePriceRaw:raw.toString(),
-      oraclePriceBaseCurrency:unit===0n?null:(Number(raw)/Number(unit)).toString(),
+      oraclePriceBaseCurrency:formatOraclePrice(raw,unit),
       baseCurrencyUnit:unit.toString()
     };
   }));
