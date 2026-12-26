@@ -43,6 +43,22 @@ jobs:
       - name: Run automated tests
         run: npm test
 
+      - name: Package runnable application
+        if: always()
+        run: |
+          zip -r base-liquidator-app.zip . \
+            -x ".git/*" "node_modules/*" ".data/*" ".github/*" \
+               "base-liquidator-app.zip"
+
+      - name: Upload application artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: base-liquidator-app
+          path: base-liquidator-app.zip
+          if-no-files-found: error
+          retention-days: 7
+
   security-audit:
     name: Dependency security audit
     runs-on: ubuntu-latest
