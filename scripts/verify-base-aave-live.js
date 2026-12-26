@@ -16,6 +16,7 @@ const providerAbi = [
  {type:'function',name:'getPriceOracle',stateMutability:'view',inputs:[],outputs:[{name:'',type:'address'}]}
 ];
 const poolAbi = [
+ {type:'function',name:'FLASHLOAN_PREMIUM_TOTAL',stateMutability:'view',inputs:[],outputs:[{name:'',type:'uint128'}]},
  {type:'function',name:'getReservesList',stateMutability:'view',inputs:[],outputs:[{name:'',type:'address[]'}]},
  {type:'function',name:'getEModeCategoryData',stateMutability:'view',inputs:[{name:'id',type:'uint8'}],outputs:[{name:'',type:'tuple',components:[
   {name:'ltv',type:'uint16'},{name:'liquidationThreshold',type:'uint16'},{name:'liquidationBonus',type:'uint16'},{name:'priceSource',type:'address'},{name:'label',type:'string'}
