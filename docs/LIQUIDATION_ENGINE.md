@@ -31,11 +31,11 @@ The live, read-only Base verification passed on 2026-12-26 using the PublicNode 
 
 The monitor reads raw aToken, stable-debt and variable-debt balances; reserve IDs; token decimals; reserve LTV, liquidation threshold and liquidation bonus; Oracle prices; and base-currency valuations using integer arithmetic. Modern E-Mode handling uses collateral, borrowable and LTV-zero bitmaps keyed by reserve ID, plus the isolated flag and category collateral configuration. It uses each underlying asset's Oracle price on modern deployments and preserves the legacy custom-price-source path only for older deployments. USD labels are emitted only when BASE_CURRENCY is the zero address. Automated tests cover modern bitmap membership, isolated collateral, LTV-zero behavior, legacy fallback and exact valuation.
 
-This remains read-only risk data, not a liquidation-profit calculation or execution eligibility proof. Live verification confirms the market contracts and reserve metadata, not every borrower's current positions. The event-derived candidate list is not exhaustive, and account-level versus summed reserve-level valuation still needs reconciliation against real borrower snapshots before production use.
+The monitor now reads account aggregates, reserve positions and Oracle prices at one pinned block, then emits a per-borrower valuationReconciliation result with raw deltas. An automated fixture confirms exact reconciliation. This remains read-only risk data, not a liquidation-profit calculation or execution eligibility proof. Live market verification confirms contract addresses and reserve metadata, but the reconciliation flag still needs to be observed on real indexed borrower accounts before production use. The event-derived candidate list is not exhaustive.
 
 ## Remaining limitations
 - Event-derived borrower discovery can miss accounts and must not be described as exhaustive.
-- Aave account aggregate values should be reconciled against the sum of reserve-level values for sampled real borrower addresses at a pinned block before this data is considered fully production-verified.
+- Inspect valuationReconciliation.matches for real indexed borrowers; a mismatch must block downstream liquidation evaluation until explained.
 - Close factor, debt-to-cover, protocol fee, swap quotes, gas, flash-loan premium, slippage and net-profit calculations remain outstanding.
 - Health Factor below 1.2 is a monitoring candidate only. Eligibility must be rechecked immediately before any future transaction.
 - No wallet signing, flash-loan execution or live transactions are included.
