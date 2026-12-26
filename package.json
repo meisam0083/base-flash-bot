@@ -8,8 +8,11 @@
     "test": "node --test",
     "start": "node server.js"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "viem": "^2.21.0"
+    "viem": "^2.21.0",
+    "@netlify/blobs": "^11.1.15"
   }
 }
