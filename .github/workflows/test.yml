@@ -77,3 +77,20 @@ jobs:
 
       - name: Audit production dependencies
         run: npm audit --omit=dev
+
+
+  solidity-tests:
+    name: Flash-loan executor contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - name: Compile and run contract security tests
+        run: forge test -vvv
