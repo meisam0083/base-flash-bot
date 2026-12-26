@@ -26,7 +26,7 @@ const baseEnv={
   LIQUIDATOR_PRIVATE_KEY:key,
   LIQUIDATOR_CONTRACT_ADDRESS:contract,
   BASE_RPC_URL:'https://rpc.example',
-  LIQUIDATION_MIN_NET_PROFIT_USD:'2'
+  LIQUIDATION_MIN_NET_PROFIT_USD:'0.01'
 };
 
 function makeClients({ownerValue=owner,pausedValue=false,hash='0xabc'}={}) {
