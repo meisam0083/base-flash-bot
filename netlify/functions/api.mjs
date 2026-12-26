@@ -7,18 +7,22 @@ const json = (data, status = 200) => Response.json(data, {
   headers: { 'cache-control': 'no-store' }
 });
 
-async function getLoanSnapshot(monitor) {
+async function getLoanSnapshot() {
   const store = getStore({ name: 'aave-index', consistency: 'strong' });
-  const cached = await store.get('loans-snapshot', { type: 'json', consistency: 'strong' });
-  if (cached && Date.now() - Number(cached.updatedAt) < 55_000 && Array.isArray(cached.loans)) {
-    return { loans: cached.loans, cached: true };
+  const snapshot = await store.get('loans-snapshot', { type: 'json', consistency: 'strong' });
+  if (!snapshot || !Array.isArray(snapshot.loans)) {
+    return { loans: [], cached: true, stale: true, updatedAt: null, message: 'هنوز اسکن زمان‌بندی‌شده‌ای داده‌ای ثبت نکرده است.' };
   }
-  const loans = await monitor.getLoans();
-  await store.setJSON('loans-snapshot', {
-    updatedAt: Date.now(),
-    loans
-  });
-  return { loans, cached: false };
+  const ageMs = Date.now() - Number(snapshot.updatedAt || 0);
+  return {
+    loans: snapshot.loans,
+    cached: true,
+    stale: ageMs > 180_000,
+    updatedAt: snapshot.updatedAt,
+    lastBatchAt: snapshot.lastBatchAt || null,
+    checkedInLastBatch: snapshot.checkedInLastBatch || 0,
+    candidateCount: snapshot.candidateCount || 0
+  };
 }
 
 export default async (request) => {
@@ -41,8 +45,8 @@ export default async (request) => {
     }
 
     if (path === '/api/loans' && request.method === 'GET') {
-      const snapshot = await getLoanSnapshot(monitor);
-      return json({ loans: snapshot.loans, cached: snapshot.cached, status: monitor.getStatus() });
+      const snapshot = await getLoanSnapshot();
+      return json({ ...snapshot, status: monitor.getStatus() });
     }
 
     if (path === '/api/gemini/analyze' && request.method === 'POST') {
