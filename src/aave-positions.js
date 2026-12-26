@@ -59,9 +59,13 @@ export function decodeReserveConfiguration(configurationValue) {
   };
 }
 
-const formatUnits = (value, decimals) => {
-  const divisor = 10 ** decimals;
-  return Number(value) / divisor;
+const formatUnitsExact = (value, decimals) => {
+  const raw = BigInt(value).toString();
+  if (decimals === 0) return raw;
+  const padded = raw.padStart(decimals + 1, '0');
+  const whole = padded.slice(0, -decimals);
+  const fraction = padded.slice(-decimals).replace(/0+$/, '');
+  return fraction ? whole + '.' + fraction : whole;
 };
 
 export async function fetchUserReservePositions(client, user, poolAddress) {
@@ -115,14 +119,16 @@ export async function fetchUserReservePositions(client, user, poolAddress) {
       decimals: Number(decimals),
       collateralEnabled: flags.collateral,
       borrowing: flags.borrowing,
-      collateralAmount: formatUnits(collateralRaw, Number(decimals)),
-      stableDebtAmount: formatUnits(stableDebtRaw, Number(decimals)),
-      variableDebtAmount: formatUnits(variableDebtRaw, Number(decimals)),
-      totalDebtAmount: formatUnits(stableDebtRaw + variableDebtRaw, Number(decimals)),
+      collateralAmount: formatUnitsExact(collateralRaw, Number(decimals)),
+      stableDebtAmount: formatUnitsExact(stableDebtRaw, Number(decimals)),
+      variableDebtAmount: formatUnitsExact(variableDebtRaw, Number(decimals)),
+      totalDebtAmount: formatUnitsExact(stableDebtRaw + variableDebtRaw, Number(decimals)),
       collateralRaw: collateralRaw.toString(),
       stableDebtRaw: stableDebtRaw.toString(),
       variableDebtRaw: variableDebtRaw.toString(),
-      liquidationBonusBps: config.liquidationBonusBps,
+      reserveLiquidationBonusBps: config.liquidationBonusBps,
+      effectiveLiquidationBonusVerified: false,
+      liquidationBonusNote: 'eMode override is not yet applied',
       reserveActive: config.active,
       reserveFrozen: config.frozen,
       reservePaused: config.paused,
