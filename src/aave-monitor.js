@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fetchUserReservePositions } from './aave-positions.js';
 import { fetchAaveRiskData } from './aave-risk-data.js';
+import { fetchLiquidationCostContext, buildLiquidationOpportunities } from './aave-liquidation-profit.js';
 
 export const BASE_CHAIN_ID = 8453;
 export const AAVE_POOL_BASE = '0xA238Dd80C259a72e81d7e4664a9801593F98d1c5';
@@ -21,7 +22,7 @@ const toNumber = (v, scale=1e8) => Number(v) / scale;
 export const formatAccount = (address, data) => {
   const [collateral,debt,,,,hf] = data;
   const healthFactor = Number(hf) / 1e18;
-  return { protocol:'Aave V3', chainId:BASE_CHAIN_ID, borrower:address, collateralUsd:toNumber(collateral), debtUsd:toNumber(debt), healthFactor, status: healthFactor < 1 ? 'liquidatable-candidate' : healthFactor < 1.1 ? 'near-liquidation' : 'healthy', verifiedAt:new Date().toISOString(), executionEnabled:false };
+  return { protocol:'Aave V3', chainId:BASE_CHAIN_ID, borrower:address, collateralUsd:toNumber(collateral), debtUsd:toNumber(debt), healthFactor, healthFactorRaw:BigInt(hf).toString(), status: healthFactor < 1 ? 'liquidatable-candidate' : healthFactor < 1.1 ? 'near-liquidation' : 'healthy', verifiedAt:new Date().toISOString(), executionEnabled:false };
 };
 
 export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.resolve('.data/aave-index.json'), confirmations=2, chunkSize=1500n, maxChunksPerTick=4}={}) {
@@ -122,6 +123,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
       let nextIndex = 0;
       let checked = 0;
       let failures = 0;
+      let liquidationCostContextPromise = null;
       const worker = async () => {
         while (true) {
           const index = nextIndex++;
@@ -162,6 +164,35 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
                     toleranceBaseRaw: tolerance.toString(),
                     matches: abs(collateralDelta) <= tolerance && abs(debtDelta) <= tolerance
                   };
+                  if (row.valuationReconciliation.matches && row.healthFactorRaw && BigInt(row.healthFactorRaw) < 10n**18n && row.riskData.usdValuationVerified) {
+                    try {
+                      if (!liquidationCostContextPromise) {
+                        liquidationCostContextPromise = fetchLiquidationCostContext(client, {
+                          poolAddress:AAVE_POOL_BASE,
+                          oracleAddress:row.riskData.oracleAddress,
+                          blockNumber:snapshotBlock,
+                          l1DataBytes:Number(process.env.BASE_L1_DATA_BYTES || 2048)
+                        });
+                      }
+                      const costContext = await liquidationCostContextPromise;
+                      row.liquidationOpportunities = await buildLiquidationOpportunities(client,row,{
+                        poolAddress:AAVE_POOL_BASE,
+                        oracleAddress:row.riskData.oracleAddress,
+                        blockNumber:snapshotBlock,
+                        costContext,
+                        slippageBps:Number(process.env.LIQUIDATION_SLIPPAGE_BPS || 100),
+                        liquidationGasUnits:BigInt(process.env.LIQUIDATION_GAS_UNITS || 700000)
+                      });
+                      row.liquidationAnalysisStatus = 'estimated-read-only';
+                    } catch (analysisError) {
+                      row.liquidationOpportunities = [];
+                      row.liquidationAnalysisStatus = 'unavailable';
+                      row.liquidationAnalysisError = analysisError.message || String(analysisError);
+                    }
+                  } else {
+                    row.liquidationOpportunities = [];
+                    row.liquidationAnalysisStatus = row.healthFactorRaw && BigInt(row.healthFactorRaw) >= 10n**18n ? 'not-liquidatable-health-factor' : 'blocked-by-valuation-reconciliation';
+                  }
                 } catch (riskError) {
                   row.riskDataReadComplete = false;
                   row.riskDataError = riskError.message || String(riskError);
