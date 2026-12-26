@@ -3,7 +3,7 @@ import { base } from 'viem/chains';
 
 const RPC = process.env.BASE_RPC_URL || 'https://base-rpc.publicnode.com';
 const POOL = '0xa238dd80c259a72e81d7e4664a9801593f98d1c5';
-const PROVIDER = '0xe20fcbbfffc4dd138ce8b2e6fbb6cb49777ad64';
+const PROVIDER = '0xe20fcbdbffc4dd138ce8b2e6fbb6cb49777ad64';
 const ZERO = '0x0000000000000000000000000000000000000000';
 const client = createPublicClient({ chain: base, transport: http(RPC, { timeout: 30_000, retryCount: 2 }) });
 
