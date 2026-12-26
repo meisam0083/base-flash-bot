@@ -91,14 +91,20 @@ export async function fetchUserReservePositions(client, user, poolAddress) {
       }));
     } else tokenReads.push(Promise.resolve(0n));
 
+    if (flags.borrowing && reserve.stableDebtTokenAddress !== ZERO) {
+      tokenReads.push(client.readContract({
+        address: reserve.stableDebtTokenAddress, abi: erc20ReadAbi, functionName: 'balanceOf', args: [user]
+      }));
+    } else tokenReads.push(Promise.resolve(0n));
+
     if (flags.borrowing && reserve.variableDebtTokenAddress !== ZERO) {
       tokenReads.push(client.readContract({
         address: reserve.variableDebtTokenAddress, abi: erc20ReadAbi, functionName: 'balanceOf', args: [user]
       }));
     } else tokenReads.push(Promise.resolve(0n));
 
-    const [collateralRaw, variableDebtRaw, symbol, decimals] = await Promise.all([
-      tokenReads[0], tokenReads[1],
+    const [collateralRaw, stableDebtRaw, variableDebtRaw, symbol, decimals] = await Promise.all([
+      tokenReads[0], tokenReads[1], tokenReads[2],
       client.readContract({ address: asset, abi: erc20ReadAbi, functionName: 'symbol' }),
       client.readContract({ address: asset, abi: erc20ReadAbi, functionName: 'decimals' })
     ]);
@@ -110,14 +116,17 @@ export async function fetchUserReservePositions(client, user, poolAddress) {
       collateralEnabled: flags.collateral,
       borrowing: flags.borrowing,
       collateralAmount: formatUnits(collateralRaw, Number(decimals)),
+      stableDebtAmount: formatUnits(stableDebtRaw, Number(decimals)),
       variableDebtAmount: formatUnits(variableDebtRaw, Number(decimals)),
+      totalDebtAmount: formatUnits(stableDebtRaw + variableDebtRaw, Number(decimals)),
       collateralRaw: collateralRaw.toString(),
+      stableDebtRaw: stableDebtRaw.toString(),
       variableDebtRaw: variableDebtRaw.toString(),
       liquidationBonusBps: config.liquidationBonusBps,
       reserveActive: config.active,
       reserveFrozen: config.frozen,
       reservePaused: config.paused,
-      debtCoverage: 'variable-only'
+      debtCoverage: 'stable-and-variable'
     });
   }
 
