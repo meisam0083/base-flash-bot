@@ -19,7 +19,7 @@ export function decodeUserReserveFlags(value,index){
 }
 export function decodeReserveConfiguration(value){
  const d=asBigInt(value);
- return {ltvBps:Number(d&0xffffn),liquidationThresholdBps:Number((d>>16n)&0xffffn),liquidationBonusBps:Number((d>>32n)&0xffffn),decimals:Number((d>>48n)&0xffn),active:((d>>56n)&1n)===1n,frozen:((d>>57n)&1n)===1n,paused:((d>>60n)&1n)===1n,eModeCategoryId:Number((d>>168n)&0xffn)};
+ return {ltvBps:Number(d&0xffffn),liquidationThresholdBps:Number((d>>16n)&0xffffn),liquidationBonusBps:Number((d>>32n)&0xffffn),liquidationProtocolFeeBps:Number((d>>152n)&0xffffn),decimals:Number((d>>48n)&0xffn),active:((d>>56n)&1n)===1n,frozen:((d>>57n)&1n)===1n,paused:((d>>60n)&1n)===1n,eModeCategoryId:Number((d>>168n)&0xffn)};
 }
 const formatUnitsExact=(value,decimals)=>{
  const raw=BigInt(value).toString();if(decimals===0)return raw;
@@ -44,7 +44,7 @@ export async function fetchUserReservePositions(client,user,poolAddress,{blockNu
    read({address:asset,abi:erc20ReadAbi,functionName:'decimals'})
   ]);
   if(Number(tokenDecimals)!==config.decimals)throw new Error('Reserve decimals mismatch for '+asset+': configuration='+config.decimals+', token='+tokenDecimals);
-  positions.push({asset,reserveId:Number(reserve.id),reserveEModeCategoryId:config.eModeCategoryId,symbol,decimals:config.decimals,collateralEnabled:flags.collateral,borrowing:flags.borrowing,collateralAmount:formatUnitsExact(collateralRaw,config.decimals),stableDebtAmount:formatUnitsExact(stableDebtRaw,config.decimals),variableDebtAmount:formatUnitsExact(variableDebtRaw,config.decimals),totalDebtAmount:formatUnitsExact(stableDebtRaw+variableDebtRaw,config.decimals),collateralRaw:collateralRaw.toString(),stableDebtRaw:stableDebtRaw.toString(),variableDebtRaw:variableDebtRaw.toString(),reserveLtvBps:config.ltvBps,reserveLiquidationThresholdBps:config.liquidationThresholdBps,reserveLiquidationBonusBps:config.liquidationBonusBps,effectiveLiquidationBonusVerified:false,liquidationBonusNote:'effective E-Mode parameters are populated by the risk-data reader',reserveActive:config.active,reserveFrozen:config.frozen,reservePaused:config.paused,debtCoverage:'stable-and-variable'});
+  positions.push({asset,reserveId:Number(reserve.id),reserveEModeCategoryId:config.eModeCategoryId,symbol,decimals:config.decimals,collateralEnabled:flags.collateral,borrowing:flags.borrowing,collateralAmount:formatUnitsExact(collateralRaw,config.decimals),stableDebtAmount:formatUnitsExact(stableDebtRaw,config.decimals),variableDebtAmount:formatUnitsExact(variableDebtRaw,config.decimals),totalDebtAmount:formatUnitsExact(stableDebtRaw+variableDebtRaw,config.decimals),collateralRaw:collateralRaw.toString(),stableDebtRaw:stableDebtRaw.toString(),variableDebtRaw:variableDebtRaw.toString(),reserveLtvBps:config.ltvBps,reserveLiquidationThresholdBps:config.liquidationThresholdBps,reserveLiquidationBonusBps:config.liquidationBonusBps,reserveLiquidationProtocolFeeBps:config.liquidationProtocolFeeBps,effectiveLiquidationBonusVerified:false,liquidationBonusNote:'effective E-Mode parameters are populated by the risk-data reader',reserveActive:config.active,reserveFrozen:config.frozen,reservePaused:config.paused,debtCoverage:'stable-and-variable'});
  }
  return positions;
 }
