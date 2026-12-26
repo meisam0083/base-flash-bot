@@ -186,3 +186,35 @@ test('reconciles reserve-level values against Aave account totals at one pinned 
   assert.equal(rows[0].liquidationOpportunities[0].executionEnabled,false);
   await fs.rm(dir,{recursive:true,force:true});
 });
+
+test('persists and restores the Aave index through an async storage adapter',async()=>{
+  const values=new Map();
+  const stateStore={
+    get:async key=>values.has(key)?structuredClone(values.get(key)):null,
+    setJSON:async(key,value)=>{values.set(key,structuredClone(value));return {modified:true};}
+  };
+  const firstRanges=[];
+  const firstClient={
+    getChainId:async()=>BASE_CHAIN_ID,
+    getBlockNumber:async()=>8n,
+    getLogs:async({fromBlock,toBlock})=>{firstRanges.push([fromBlock,toBlock]);return [];}
+  };
+  const first=createMonitor({startBlock:1n,publicClient:firstClient,stateFile:null,stateStore,confirmations:0,chunkSize:5n});
+  await first.tick();
+  assert.deepEqual(firstRanges,[[1n,5n],[6n,8n]]);
+  assert.equal(values.get('index').nextBlock,'9');
+  assert.equal(values.get('index').latestBlock,'8');
+  const secondRanges=[];
+  const secondClient={
+    getChainId:async()=>BASE_CHAIN_ID,
+    getBlockNumber:async()=>10n,
+    getLogs:async({fromBlock,toBlock})=>{secondRanges.push([fromBlock,toBlock]);return [];}
+  };
+  const second=createMonitor({startBlock:1n,publicClient:secondClient,stateFile:null,stateStore,confirmations:0,chunkSize:5n});
+  await second.initialize();
+  assert.equal(second.getStatus().nextBlock,'9');
+  assert.equal(second.getStatus().latestBlock,'8');
+  await second.tick();
+  assert.deepEqual(secondRanges,[[9n,10n]]);
+  assert.equal(values.get('index').nextBlock,'11');
+});
