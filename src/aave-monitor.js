@@ -46,6 +46,8 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
   let accountReadErrors = 0;
   let lastAccountReadAt = null;
   let chunksProcessedLastTick = 0;
+  let loanCursor = 0;
+  let lastBatchAddresses = [];
 
   async function loadState() {
     if (loaded) return;
@@ -65,6 +67,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
       if (savedCursor < initialStartBlock) throw new Error('Stored index cursor is invalid.');
       cursor = savedCursor;
       latestBlock = saved.latestBlock == null ? null : String(saved.latestBlock);
+      loanCursor = Number.isSafeInteger(saved.loanCursor) && saved.loanCursor >= 0 ? saved.loanCursor : 0;
       for (const address of saved.candidates || []) {
         if (typeof address === 'string' && /^0x[0-9a-fA-F]{40}$/.test(address)) candidates.add(address.toLowerCase());
       }
@@ -73,7 +76,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
   }
 
   async function saveState(nextBlock) {
-    const snapshot = {version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:initialStartBlock.toString(),nextBlock:nextBlock.toString(),latestBlock,candidates:[...candidates]};
+    const snapshot = {version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:initialStartBlock.toString(),nextBlock:nextBlock.toString(),latestBlock,loanCursor,candidates:[...candidates]};
     if (stateStore) {
       await stateStore.setJSON('index', snapshot);
       return;
@@ -120,14 +123,23 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
     } finally { busy = false; }
   }
 
-  async function getLoans() {
+  async function getLoans({maxAccounts} = {}) {
     if (scanOnGetLoans) await tick();
     else await loadState();
-    if (Date.now() - cachedLoansAt < 15_000) return cachedLoans;
+    const batched = Number.isSafeInteger(maxAccounts) && maxAccounts > 0;
+    if (!batched && Date.now() - cachedLoansAt < 15_000) return cachedLoans;
     if (loanRefreshPromise) return loanRefreshPromise;
     loanRefreshPromise = (async () => {
       const snapshotBlock = await client.getBlockNumber();
-      const addresses = [...candidates];
+      const allAddresses = [...candidates];
+      const addresses = batched && allAddresses.length
+        ? Array.from({length:Math.min(maxAccounts,allAddresses.length)},(_,i)=>allAddresses[(loanCursor+i)%allAddresses.length])
+        : allAddresses;
+      lastBatchAddresses = batched ? addresses : allAddresses;
+      if (batched && allAddresses.length) {
+        loanCursor = (loanCursor + addresses.length) % allAddresses.length;
+        await saveState(cursor);
+      }
       const rows = [];
       let nextIndex = 0;
       let checked = 0;
@@ -217,9 +229,11 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
       accountsChecked = checked;
       accountReadErrors = failures;
       lastAccountReadAt = new Date().toISOString();
-      cachedLoans = rows;
-      cachedLoansAt = Date.now();
-      return cachedLoans;
+      if (!batched) {
+        cachedLoans = rows;
+        cachedLoansAt = Date.now();
+      }
+      return rows;
     })().finally(() => { loanRefreshPromise = null; });
     return loanRefreshPromise;
   }
@@ -227,6 +241,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
     getStatus:()=>({chainId:BASE_CHAIN_ID,network:'Base Mainnet',protocol:'Aave V3',pool:AAVE_POOL_BASE,latestBlock,indexedThrough:cursor>initialStartBlock?(cursor-1n).toString():null,nextBlock:cursor.toString(),candidateCount:candidates.size,accountsChecked,accountReadErrors,lastAccountReadAt,ready:!lastError && latestBlock!==null && loaded,error:lastError,mode:'read-only',executionEnabled:false,chunksProcessedLastTick,catchUpRemainingBlocks:latestBlock!==null && cursor<=BigInt(latestBlock)?(BigInt(latestBlock)-cursor+1n).toString():'0'}),
     initialize:loadState,
     getLoans,
+    getLastBatchAddresses:()=>[...lastBatchAddresses],
     tick
   };
 }
