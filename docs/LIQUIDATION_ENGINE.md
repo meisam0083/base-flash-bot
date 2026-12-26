@@ -13,8 +13,8 @@ Start with Aave V3 on Base. Every integration must be pinned to verified chain I
 1. Index borrower candidates from Aave Pool events; do not claim the event-derived list is exhaustive.
 2. Read account Health Factor, reserve balances, user E-Mode and the market Price Oracle.
 3. Value reserves only in the oracle's reported base currency. Label values USD only when the oracle base currency is the zero address.
-4. Decode reserve decimals, LTV, liquidation threshold, liquidation bonus and E-Mode category from the reserve configuration. Compare the user's E-Mode category with each reserve category.
-5. For matching E-Mode reserves, use the category's custom price source when nonzero, exactly as Aave V3 GenericLogic does; otherwise use the reserve's own Oracle price. The custom price source is queried through Aave Oracle getAssetPrice(priceSource), not treated as a Chainlink aggregator address.
+4. Decode reserve decimals, LTV, liquidation threshold, liquidation bonus and reserve ID from the reserve configuration/data. Treat reserve-config E-Mode category bits as deprecated on modern deployments; use the user's E-Mode collateral, borrowable and LTV-zero bitmaps keyed by reserve ID.
+5. On modern Aave deployments, apply E-Mode collateral parameters from getEModeCategoryCollateralConfig and membership bitmaps; use the asset's own Aave Oracle price because the deprecated legacy priceSource is zero. Retain the legacy custom-price-source path only as a backwards-compatible fallback.
 6. Calculate collateral and stable/variable debt values using integer fixed-point arithmetic; retain raw token balances, raw oracle prices, effective price source and base-currency values.
 7. Calculate exact close factor, debt-to-cover, collateral seizure, protocol fee, DEX quote, flash-loan premium, gas, slippage and net profit.
 8. Simulate the complete transaction against a recent Base fork.
@@ -27,13 +27,15 @@ Start with Aave V3 on Base. Every integration must be pinned to verified chain I
 - No mainnet execution before independent audit and explicit user confirmation.
 
 ## Current status
-The read-only monitor reads Aave reserve balances, reserve IDs, reserve decimals, reserve LTV/liquidation threshold/bonus, reserve E-Mode category IDs, the user's E-Mode category, the legacy five-field getEModeCategoryData response, and market Oracle prices. For matching E-Mode reserves, it now applies the configured custom price source when nonzero, matching Aave V3's pricing path. It returns per-position collateral and debt valuation in the Oracle base currency with raw integer values and exact decimal strings. USD labels are used only when BASE_CURRENCY is the zero address. This is risk metadata, not a liquidation-profit calculation or execution eligibility proof.
+The live, read-only Base verification passed on 2026-12-26 using the PublicNode Base RPC endpoint. It confirmed chain ID 8453; deployed bytecode at the Aave Pool, PoolAddressesProvider and Oracle; provider.getPool() matching the configured Pool; zero-address USD base currency with BASE_CURRENCY_UNIT 100000000; 15 listed reserves; nonzero Oracle prices and matching token/config decimals for all 15 reserves; and both legacy and modern E-Mode getters. The PoolAddressesProvider constant was corrected to the full 20-byte address ending in D.
+
+The monitor reads raw aToken, stable-debt and variable-debt balances; reserve IDs; token decimals; reserve LTV, liquidation threshold and liquidation bonus; Oracle prices; and base-currency valuations using integer arithmetic. Modern E-Mode handling uses collateral, borrowable and LTV-zero bitmaps keyed by reserve ID, plus the isolated flag and category collateral configuration. It uses each underlying asset's Oracle price on modern deployments and preserves the legacy custom-price-source path only for older deployments. USD labels are emitted only when BASE_CURRENCY is the zero address. Automated tests cover modern bitmap membership, isolated collateral, LTV-zero behavior, legacy fallback and exact valuation.
+
+This remains read-only risk data, not a liquidation-profit calculation or execution eligibility proof. Live verification confirms the market contracts and reserve metadata, not every borrower's current positions. The event-derived candidate list is not exhaustive, and account-level versus summed reserve-level valuation still needs reconciliation against real borrower snapshots before production use.
 
 ## Remaining limitations
 - Event-derived borrower discovery can miss accounts and must not be described as exhaustive.
-- The deployed Base Pool ABI and E-Mode return layout still require live Base RPC confirmation against the current deployment; this code follows the legacy five-field getEModeCategoryData interface currently used by the integration.
-- The Oracle base-currency unit must be a power of ten for decimal formatting; otherwise raw values remain available and formatted valuation is null.
-- Aave account aggregate values should be reconciled against the sum of reserve-level values before considering this data production-verified.
+- Aave account aggregate values should be reconciled against the sum of reserve-level values for sampled real borrower addresses at a pinned block before this data is considered fully production-verified.
 - Close factor, debt-to-cover, protocol fee, swap quotes, gas, flash-loan premium, slippage and net-profit calculations remain outstanding.
 - Health Factor below 1.2 is a monitoring candidate only. Eligibility must be rechecked immediately before any future transaction.
 - No wallet signing, flash-loan execution or live transactions are included.
