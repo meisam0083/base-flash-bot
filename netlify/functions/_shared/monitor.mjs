@@ -1,5 +1,5 @@
 import { getStore } from '@netlify/blobs';
-import { createMonitor, AAVE_POOL_DEPLOYMENT_BLOCK } from '../../src/aave-monitor.js';
+import { createMonitor, AAVE_POOL_DEPLOYMENT_BLOCK } from '../../../src/aave-monitor.js';
 
 const env = (key, fallback = '') => {
   const value = Netlify.env.get(key);
