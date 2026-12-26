@@ -1,0 +1,121 @@
+import { createPublicClient, http, isAddressEqual } from 'viem';
+import { base } from 'viem/chains';
+
+const RPC = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
+const POOL = '0xA238Dd80C259a72e81d7e4664a9801593F98d1c5';
+const PROVIDER = '0xe20fCBdBfFC4Dd138cE8b2E6FBb6CB49777ad64';
+const ZERO = '0x0000000000000000000000000000000000000000';
+const client = createPublicClient({ chain: base, transport: http(RPC, { timeout: 30_000, retryCount: 2 }) });
+
+const providerAbi = [
+ {type:'function',name:'getPool',stateMutability:'view',inputs:[],outputs:[{name:'',type:'address'}]},
+ {type:'function',name:'getPriceOracle',stateMutability:'view',inputs:[],outputs:[{name:'',type:'address'}]}
+];
+const poolAbi = [
+ {type:'function',name:'getReservesList',stateMutability:'view',inputs:[],outputs:[{name:'',type:'address[]'}]},
+ {type:'function',name:'getEModeCategoryData',stateMutability:'view',inputs:[{name:'id',type:'uint8'}],outputs:[{name:'',type:'tuple',components:[
+  {name:'ltv',type:'uint16'},{name:'liquidationThreshold',type:'uint16'},{name:'liquidationBonus',type:'uint16'},{name:'priceSource',type:'address'},{name:'label',type:'string'}
+ ]}]},
+ {type:'function',name:'getEModeCategoryCollateralConfig',stateMutability:'view',inputs:[{name:'id',type:'uint8'}],outputs:[{name:'',type:'tuple',components:[{name:'ltv',type:'uint16'},{name:'liquidationThreshold',type:'uint16'},{name:'liquidationBonus',type:'uint16'}]}]},
+ {type:'function',name:'getEModeCategoryCollateralBitmap',stateMutability:'view',inputs:[{name:'id',type:'uint8'}],outputs:[{name:'',type:'uint128'}]},
+ {type:'function',name:'getEModeCategoryBorrowableBitmap',stateMutability:'view',inputs:[{name:'id',type:'uint8'}],outputs:[{name:'',type:'uint128'}]},
+ {type:'function',name:'getIsEModeCategoryIsolated',stateMutability:'view',inputs:[{name:'id',type:'uint8'}],outputs:[{name:'',type:'bool'}]},
+ {type:'function',name:'getReserveData',stateMutability:'view',inputs:[{name:'asset',type:'address'}],outputs:[{name:'',type:'tuple',components:[
+  {name:'configuration',type:'tuple',components:[{name:'data',type:'uint256'}]},
+  {name:'liquidityIndex',type:'uint128'},{name:'currentLiquidityRate',type:'uint128'},{name:'variableBorrowIndex',type:'uint128'},{name:'currentVariableBorrowRate',type:'uint128'},{name:'currentStableBorrowRate',type:'uint128'},{name:'lastUpdateTimestamp',type:'uint40'},{name:'id',type:'uint16'},{name:'aTokenAddress',type:'address'},{name:'stableDebtTokenAddress',type:'address'},{name:'variableDebtTokenAddress',type:'address'},{name:'interestRateStrategyAddress',type:'address'},{name:'accruedToTreasury',type:'uint128'},{name:'unbacked',type:'uint128'},{name:'isolationModeTotalDebt',type:'uint128'}
+ ]}]}
+];
+const oracleAbi = [
+ {type:'function',name:'BASE_CURRENCY',stateMutability:'view',inputs:[],outputs:[{name:'',type:'address'}]},
+ {type:'function',name:'BASE_CURRENCY_UNIT',stateMutability:'view',inputs:[],outputs:[{name:'',type:'uint256'}]},
+ {type:'function',name:'getAssetPrice',stateMutability:'view',inputs:[{name:'asset',type:'address'}],outputs:[{name:'',type:'uint256'}]}
+];
+const tokenAbi = [
+ {type:'function',name:'decimals',stateMutability:'view',inputs:[],outputs:[{name:'',type:'uint8'}]},
+ {type:'function',name:'symbol',stateMutability:'view',inputs:[],outputs:[{name:'',type:'string'}]}
+];
+const checks = [];
+const check = (name, ok, detail) => { checks.push({name,ok,detail}); console.log((ok?'PASS':'FAIL')+' '+name+': '+detail); };
+const address = (x) => typeof x === 'string' && /^0x[0-9a-fA-F]{40}$/.test(x);
+try {
+ const chainId = await client.getChainId();
+ check('chain-id', chainId === 8453, String(chainId));
+ if (chainId !== 8453) throw new Error('RPC is not Base Mainnet');
+ const [poolCode, providerCode] = await Promise.all([client.getBytecode({address:POOL}),client.getBytecode({address:PROVIDER})]);
+ check('pool-bytecode', !!poolCode && poolCode !== '0x', poolCode ? poolCode.slice(0,18)+'…' : 'no code');
+ check('provider-bytecode', !!providerCode && providerCode !== '0x', providerCode ? providerCode.slice(0,18)+'…' : 'no code');
+ if (!poolCode || !providerCode) throw new Error('Pool or provider has no deployed bytecode');
+ const [resolvedPool, oracle] = await Promise.all([
+  client.readContract({address:PROVIDER,abi:providerAbi,functionName:'getPool'}),
+  client.readContract({address:PROVIDER,abi:providerAbi,functionName:'getPriceOracle'})
+ ]);
+ check('provider-pool-match', isAddressEqual(resolvedPool,POOL), resolvedPool);
+ check('oracle-address', address(oracle) && oracle.toLowerCase() !== ZERO, oracle);
+ if (!isAddressEqual(resolvedPool,POOL) || !address(oracle)) throw new Error('Provider contract resolution mismatch');
+ const oracleCode = await client.getBytecode({address:oracle});
+ check('oracle-bytecode', !!oracleCode && oracleCode !== '0x', oracleCode ? oracleCode.slice(0,18)+'…' : 'no code');
+ if (!oracleCode || oracleCode === '0x') throw new Error('Oracle has no deployed bytecode');
+ const [baseCurrency,baseCurrencyUnit,reserves] = await Promise.all([
+  client.readContract({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY'}),
+  client.readContract({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY_UNIT'}),
+  client.readContract({address:POOL,abi:poolAbi,functionName:'getReservesList'})
+ ]);
+ check('oracle-base-currency', address(baseCurrency), baseCurrency);
+ check('oracle-base-unit', baseCurrencyUnit > 0n, baseCurrencyUnit.toString());
+ check('reserve-list', reserves.length > 0, 'count='+reserves.length);
+ let reserveFailures=0;
+ const reserveResults=[];
+ for (const asset of reserves) {
+  try {
+   const [r,decimals,symbol,price] = await Promise.all([
+    client.readContract({address:POOL,abi:poolAbi,functionName:'getReserveData',args:[asset]}),
+    client.readContract({address:asset,abi:tokenAbi,functionName:'decimals'}),
+    client.readContract({address:asset,abi:tokenAbi,functionName:'symbol'}),
+    client.readContract({address:oracle,abi:oracleAbi,functionName:'getAssetPrice',args:[asset]})
+   ]);
+   const cfg = r.configuration?.data ?? r.configuration?.[0] ?? r[0]?.data ?? r[0];
+   const config = BigInt(cfg);
+   const configDecimals=Number((config>>48n)&255n);
+   const id=Number(r.id ?? r[7]);
+   const ok=Number(decimals)===configDecimals && price>0n && id>=0;
+   if (!ok) reserveFailures++;
+   reserveResults.push({asset,symbol,decimals:Number(decimals),configDecimals,reserveId:id,oraclePrice:price.toString(),ok});
+   console.log((ok?'PASS':'FAIL')+' reserve '+symbol+' '+asset+' decimals='+decimals+'/'+configDecimals+' price='+price);
+  } catch(e) {
+   reserveFailures++;
+   reserveResults.push({asset,ok:false,error:e.shortMessage||e.message});
+   console.log('FAIL reserve '+asset+': '+(e.shortMessage||e.message));
+  }
+ }
+ check('all-reserve-metadata-and-prices', reserveFailures===0, 'reserves='+reserves.length+', failures='+reserveFailures);
+ let legacyOk=false, modernOk=false, activeCategories=0, categoryErrors=[];
+ for(let id=1;id<=20;id++){
+  try {
+   const data=await client.readContract({address:POOL,abi:poolAbi,functionName:'getEModeCategoryData',args:[id]});
+   const ltv=Number(data.ltv ?? data[0]);
+   const lt=Number(data.liquidationThreshold ?? data[1]);
+   const bonus=Number(data.liquidationBonus ?? data[2]);
+   legacyOk=true;
+   if(ltv||lt||bonus) activeCategories++;
+  } catch(e) { if(id===1) categoryErrors.push('legacy: '+(e.shortMessage||e.message)); break; }
+ }
+ try {
+  const cfg=await client.readContract({address:POOL,abi:poolAbi,functionName:'getEModeCategoryCollateralConfig',args:[1]});
+  const bitmap=await client.readContract({address:POOL,abi:poolAbi,functionName:'getEModeCategoryCollateralBitmap',args:[1]});
+  const borrowable=await client.readContract({address:POOL,abi:poolAbi,functionName:'getEModeCategoryBorrowableBitmap',args:[1]});
+  const isolated=await client.readContract({address:POOL,abi:poolAbi,functionName:'getIsEModeCategoryIsolated',args:[1]});
+  modernOk=true;
+  check('modern-emode-getters',true,'collateral config='+JSON.stringify(cfg,(k,v)=>typeof v==='bigint'?v.toString():v)+', bitmaps='+bitmap+'/'+borrowable+', isolated='+isolated);
+ } catch(e) {
+  categoryErrors.push('modern: '+(e.shortMessage||e.message));
+  check('modern-emode-getters',false,categoryErrors.at(-1));
+ }
+ check('legacy-emode-getter',legacyOk,'active categories observed='+activeCategories+(categoryErrors[0]?' '+categoryErrors[0]:''));
+ check('emode-abi-discovery',legacyOk||modernOk,'legacy='+legacyOk+', modern='+modernOk);
+ const failed=checks.filter(x=>!x.ok);
+ console.log(JSON.stringify({chainId,pool:POOL,provider:PROVIDER,oracle,baseCurrency,baseCurrencyUnit:baseCurrencyUnit.toString(),reserveCount:reserves.length,reserveResults,emode:{legacyOk,modernOk,activeCategories,categoryErrors},checks,passed:failed.length===0},null,2));
+ if(failed.length) process.exitCode=1;
+} catch(e) {
+ console.error('LIVE VERIFICATION ABORTED:',e.shortMessage||e.message);
+ process.exitCode=1;
+}
