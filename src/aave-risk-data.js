@@ -22,41 +22,42 @@ const asAddress=v=>typeof v==='string'?v:v?.[0]??v;
 const field=(v,n,i)=>v?.[n]??v?.[i];
 const unitDecimals=unit=>{let decimals=0,remaining=unit;while(remaining>1n&&remaining%10n===0n){decimals++;remaining/=10n;}return remaining===1n?decimals:null;};
 const formatUnitsExact=(value,decimals)=>{if(decimals===null)return null;const raw=BigInt(value).toString();if(decimals===0)return raw;const p=raw.padStart(decimals+1,'0'),whole=p.slice(0,-decimals),fraction=p.slice(-decimals).replace(/0+$/,'');return fraction?whole+'.'+fraction:whole;};
-const readOptional=async(client,args,fallback)=>{try{return await client.readContract(args);}catch{return fallback;}};
+const readOptional=async(read,args,fallback)=>{try{return await read(args);}catch{return fallback;}};
 const bitmapHas=(bitmap,index)=>index!==undefined&&index!==null&&Number.isInteger(Number(index))&&Number(index)>=0&&Number(index)<128&&(BigInt(bitmap)&(1n<<BigInt(index)))!==0n;
 
-export async function fetchAaveRiskData(client,user,positions,poolAddress,providerAddress){
- const oracle=await client.readContract({address:providerAddress,abi:providerAbi,functionName:'getPriceOracle'});
+export async function fetchAaveRiskData(client,user,positions,poolAddress,providerAddress,{blockNumber}={}){
+ const read=args=>read({...args,...(blockNumber!==undefined?{blockNumber}:{})});
+ const oracle=await read({address:providerAddress,abi:providerAbi,functionName:'getPriceOracle'});
  const [baseCurrency,baseCurrencyUnit,userEModeRaw]=await Promise.all([
-  client.readContract({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY'}),
-  client.readContract({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY_UNIT'}),
-  client.readContract({address:poolAddress,abi:poolRiskAbi,functionName:'getUserEMode',args:[user]})
+  read({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY'}),
+  read({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY_UNIT'}),
+  read({address:poolAddress,abi:poolRiskAbi,functionName:'getUserEMode',args:[user]})
  ]);
  const userEMode=Number(asBigInt(userEModeRaw));
  let eMode=null,modernEMode=false,legacyEMode=null;
  if(userEMode>0){
-  const modernConfig=await readOptional(client,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryCollateralConfig',args:[userEMode]},null);
+  const modernConfig=await readOptional(read,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryCollateralConfig',args:[userEMode]},null);
   if(modernConfig!==null){
    modernEMode=true;
    const [collateralBitmap,borrowableBitmap,ltvzeroBitmap,isolated,label,legacy]=await Promise.all([
-    client.readContract({address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryCollateralBitmap',args:[userEMode]}),
-    readOptional(client,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryBorrowableBitmap',args:[userEMode]},0n),
-    readOptional(client,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryLtvzeroBitmap',args:[userEMode]},0n),
-    readOptional(client,{address:poolAddress,abi:poolRiskAbi,functionName:'getIsEModeCategoryIsolated',args:[userEMode]},false),
-    readOptional(client,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryLabel',args:[userEMode]},''),
-    readOptional(client,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryData',args:[userEMode]},null)
+    read({address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryCollateralBitmap',args:[userEMode]}),
+    readOptional(read,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryBorrowableBitmap',args:[userEMode]},0n),
+    readOptional(read,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryLtvzeroBitmap',args:[userEMode]},0n),
+    readOptional(read,{address:poolAddress,abi:poolRiskAbi,functionName:'getIsEModeCategoryIsolated',args:[userEMode]},false),
+    readOptional(read,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryLabel',args:[userEMode]},''),
+    readOptional(read,{address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryData',args:[userEMode]},null)
    ]);
    legacyEMode=legacy;
    eMode={id:userEMode,ltvBps:Number(asBigInt(field(modernConfig,'ltv',0))),liquidationThresholdBps:Number(asBigInt(field(modernConfig,'liquidationThreshold',1))),liquidationBonusBps:Number(asBigInt(field(modernConfig,'liquidationBonus',2))),label:label||field(legacy,'label',4)||'',collateralBitmap:asBigInt(collateralBitmap).toString(),borrowableBitmap:asBigInt(borrowableBitmap).toString(),ltvzeroBitmap:asBigInt(ltvzeroBitmap).toString(),isolated:Boolean(isolated),dataFormat:'aave-v3-modern-bitmap'};
   }else{
-   legacyEMode=await client.readContract({address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryData',args:[userEMode]});
+   legacyEMode=await read({address:poolAddress,abi:poolRiskAbi,functionName:'getEModeCategoryData',args:[userEMode]});
    eMode={id:userEMode,ltvBps:Number(asBigInt(field(legacyEMode,'ltv',0))),liquidationThresholdBps:Number(asBigInt(field(legacyEMode,'liquidationThreshold',1))),liquidationBonusBps:Number(asBigInt(field(legacyEMode,'liquidationBonus',2))),priceSource:asAddress(field(legacyEMode,'priceSource',3)),label:field(legacyEMode,'label',4)??'',dataFormat:'aave-v3-legacy-five-field'};
   }
  }
  const unit=asBigInt(baseCurrencyUnit),unitDigits=unitDecimals(unit);
  const legacyPriceSource=!modernEMode&&eMode?.priceSource&&eMode.priceSource.toLowerCase()!==ZERO;
- const eModePriceRaw=legacyPriceSource?asBigInt(await client.readContract({address:oracle,abi:oracleAbi,functionName:'getAssetPrice',args:[eMode.priceSource]})):null;
- const underlyingPrices=await Promise.all(positions.map(async p=>asBigInt(await client.readContract({address:oracle,abi:oracleAbi,functionName:'getAssetPrice',args:[p.asset]}))));
+ const eModePriceRaw=legacyPriceSource?asBigInt(await read({address:oracle,abi:oracleAbi,functionName:'getAssetPrice',args:[eMode.priceSource]})):null;
+ const underlyingPrices=await Promise.all(positions.map(async p=>asBigInt(await read({address:oracle,abi:oracleAbi,functionName:'getAssetPrice',args:[p.asset]}))));
  const prices=[],positionRisk=[];
  let totalCollateralBaseRaw=0n,totalDebtBaseRaw=0n;
  for(let i=0;i<positions.length;i++){
