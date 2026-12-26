@@ -26,7 +26,7 @@ const readOptional=async(read,args,fallback)=>{try{return await read(args);}catc
 const bitmapHas=(bitmap,index)=>index!==undefined&&index!==null&&Number.isInteger(Number(index))&&Number(index)>=0&&Number(index)<128&&(BigInt(bitmap)&(1n<<BigInt(index)))!==0n;
 
 export async function fetchAaveRiskData(client,user,positions,poolAddress,providerAddress,{blockNumber}={}){
- const read=args=>read({...args,...(blockNumber!==undefined?{blockNumber}:{})});
+ const read=args=>client.readContract({...args,...(blockNumber!==undefined?{blockNumber}:{})});
  const oracle=await read({address:providerAddress,abi:providerAbi,functionName:'getPriceOracle'});
  const [baseCurrency,baseCurrencyUnit,userEModeRaw]=await Promise.all([
   read({address:oracle,abi:oracleAbi,functionName:'BASE_CURRENCY'}),
