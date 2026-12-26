@@ -2,8 +2,8 @@ import { createPublicClient, http, isAddressEqual } from 'viem';
 import { base } from 'viem/chains';
 
 const RPC = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
-const POOL = '0xA238Dd80C259a72e81d7e4664a9801593F98d1c5';
-const PROVIDER = '0xe20fCBdBfFC4Dd138cE8b2E6FBb6CB49777ad64';
+const POOL = '0xa238dd80c259a72e81d7e4664a9801593f98d1c5';
+const PROVIDER = '0xe20fcbbfffc4dd138ce8b2e6fbb6cb49777ad64';
 const ZERO = '0x0000000000000000000000000000000000000000';
 const client = createPublicClient({ chain: base, transport: http(RPC, { timeout: 30_000, retryCount: 2 }) });
 
@@ -41,7 +41,7 @@ try {
  const chainId = await client.getChainId();
  check('chain-id', chainId === 8453, String(chainId));
  if (chainId !== 8453) throw new Error('RPC is not Base Mainnet');
- const [poolCode, providerCode] = await Promise.all([client.getBytecode({address:POOL}),client.getBytecode({address:PROVIDER})]);
+ const [poolCode, providerCode] = await Promise.all([client.getBytecode({address:POOL,blockTag:'latest'}),client.getBytecode({address:PROVIDER,blockTag:'latest'})]);
  check('pool-bytecode', !!poolCode && poolCode !== '0x', poolCode ? poolCode.slice(0,18)+'…' : 'no code');
  check('provider-bytecode', !!providerCode && providerCode !== '0x', providerCode ? providerCode.slice(0,18)+'…' : 'no code');
  if (!poolCode || !providerCode) throw new Error('Pool or provider has no deployed bytecode');
@@ -52,7 +52,7 @@ try {
  check('provider-pool-match', isAddressEqual(resolvedPool,POOL), resolvedPool);
  check('oracle-address', address(oracle) && oracle.toLowerCase() !== ZERO, oracle);
  if (!isAddressEqual(resolvedPool,POOL) || !address(oracle)) throw new Error('Provider contract resolution mismatch');
- const oracleCode = await client.getBytecode({address:oracle});
+ const oracleCode = await client.getBytecode({address:oracle,blockTag:'latest'});
  check('oracle-bytecode', !!oracleCode && oracleCode !== '0x', oracleCode ? oracleCode.slice(0,18)+'…' : 'no code');
  if (!oracleCode || oracleCode === '0x') throw new Error('Oracle has no deployed bytecode');
  const [baseCurrency,baseCurrencyUnit,reserves] = await Promise.all([
@@ -116,6 +116,6 @@ try {
  console.log(JSON.stringify({chainId,pool:POOL,provider:PROVIDER,oracle,baseCurrency,baseCurrencyUnit:baseCurrencyUnit.toString(),reserveCount:reserves.length,reserveResults,emode:{legacyOk,modernOk,activeCategories,categoryErrors},checks,passed:failed.length===0},null,2));
  if(failed.length) process.exitCode=1;
 } catch(e) {
- console.error('LIVE VERIFICATION ABORTED:',e.shortMessage||e.message);
+ console.error('LIVE VERIFICATION ABORTED:',e.shortMessage||e.message, e.details||'', e.cause?.message||'');
  process.exitCode=1;
 }
