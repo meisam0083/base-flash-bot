@@ -50,6 +50,25 @@ import { calculateArbitrage } from './src/calculator.js';
  }
  refreshLiquidationMonitor();setInterval(refreshLiquidationMonitor,30000);
 
+ async function refreshGeminiStatus(){
+  const badge=$('gemini-status'),button=$('gemini-analyze');
+  try{const response=await fetch('/api/gemini/status',{cache:'no-store'}),status=await response.json();
+   badge.textContent=status.configured?'Gemini آماده · '+(status.model||'مدل پیش‌فرض'):'کلید API تنظیم نشده';
+   badge.className='chip '+(status.configured?'':'amber');button.disabled=!status.configured;
+   $('gemini-hint').textContent=status.configured?'تحلیل فقط با درخواست دستی اجرا می‌شود؛ خروجی صرفاً مشورتی است.':'متغیر GEMINI_API_KEY را در محیط امن سرور تنظیم کن.';
+  }catch{badge.textContent='وضعیت اتصال نامشخص';button.disabled=true}
+ }
+ $('gemini-analyze').addEventListener('click',async()=>{
+  const button=$('gemini-analyze'),result=$('gemini-result');button.disabled=true;button.textContent='در حال تحلیل…';result.textContent='در حال ارسال خلاصه ناشناس موقعیت‌ها به Gemini…';
+  try{const response=await fetch('/api/gemini/analyze',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});const data=await response.json();if(!response.ok)throw new Error(data.error||'تحلیل ناموفق بود');
+   result.replaceChildren();const summary=document.createElement('p');summary.className='gemini-summary';summary.textContent=data.summary;result.append(summary);
+   (data.observations||[]).forEach(item=>{const card=document.createElement('article');card.className='gemini-observation '+item.severity;const heading=document.createElement('b');heading.textContent=item.severity==='critical'?'ریسک مهم':item.severity==='caution'?'نیازمند بررسی':'نکته';const title=document.createElement('p');title.textContent=item.observation;const rationale=document.createElement('small');rationale.textContent=item.rationale;card.append(heading,title,rationale);if(item.suggested_checks?.length){const list=document.createElement('ul');item.suggested_checks.forEach(check=>{const li=document.createElement('li');li.textContent=check;list.append(li)});card.append(list)}result.append(card)});
+   const note=document.createElement('small');note.className='gemini-disclaimer';note.textContent='خروجی مشورتی است و مبنای اجرای تراکنش یا تأیید سود نیست.'+(data.cached?' · نتیجه از حافظه موقت':'');result.append(note);
+  }catch(error){result.textContent='تحلیل انجام نشد: '+error.message}
+  finally{button.disabled=false;button.textContent='تحلیل دوباره';refreshGeminiStatus()}
+ });
+ refreshGeminiStatus();
+
  const walletInput=$('wallet-address'),walletStatus=$('wallet-status'),walletKey='baseLiquidator.payoutWallet';
  if(walletInput){walletInput.value=localStorage.getItem(walletKey)||'';$('wallet-form').addEventListener('submit',e=>{e.preventDefault();const address=walletInput.value.trim();if(!/^0x[a-fA-F0-9]{40}$/.test(address)){walletStatus.textContent='آدرس معتبر EVM وارد کن (۴۲ کاراکتر و شروع با 0x).';walletStatus.style.color='#ff9aa6';return}localStorage.setItem(walletKey,address);walletStatus.textContent='آدرس دریافت ذخیره شد. هنوز هیچ تراکنشی فعال نیست.';walletStatus.style.color='#5ee0b4'})}
 })()
