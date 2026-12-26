@@ -13,12 +13,12 @@
 <section class="stats-grid">
 <article class="stat-card"><span>وضعیت اتصال شبکه</span><strong class="stat-value" id="network-status">در انتظار سرور</strong><small>Chain ID: 8453 · Base</small></article>
 <article class="stat-card"><span>آخرین بلاک بررسی‌شده</span><strong class="stat-value" id="latest-block">—</strong><small>آخرین بلاک خوانده‌شده</small></article>
-<article class="stat-card"><span>وام‌های رصدشده</span><strong class="stat-value" id="loan-count">—</strong><small>آدرس‌های بررسی‌شده نزدیک آستانه</small></article>
-<article class="stat-card accent"><span>فرصت‌های سودده</span><strong class="stat-value" id="opportunity-count">—</strong><small>کاندیدا؛ سود هنوز تأیید نشده</small></article>
+<article class="stat-card"><span>وام‌های رصدشده</span><strong class="stat-value" id="loan-count">—</strong><small>آدرس‌های وام‌دار کشف‌شده از رویدادهای ایندکس‌شده</small></article>
+<article class="stat-card accent"><span>فرصت‌های سودده</span><strong class="stat-value" id="opportunity-count">—</strong><small>HF کمتر از ۱؛ بدون تضمین سود</small></article>
 </section>
 <section class="panel monitor-panel"><div class="panel-head"><div><span class="eyebrow">LOAN WATCHLIST</span><h2>فهرست وام‌ها و آستانه لیکوییدیشن</h2></div><span class="chip amber" id="protocol-status">Aave V3 · حالت فقط‌خواندنی</span></div>
 <div class="filters"><span class="filter active">همه موقعیت‌ها</span><span class="filter">نزدیک لیکوییدیشن</span><span class="filter">قابل تسویه</span><span class="filter">سودده</span></div>
-<div class="empty-state" id="loan-empty"><div class="empty-icon">⌁</div><b>در انتظار داده واقعی Aave V3</b><p>با تنظیم RPC و بلاک شروع ایندکس روی سرور، موقعیت‌ها از قراردادهای Base خوانده می‌شوند. هیچ داده ساختگی نمایش داده نمی‌شود.</p></div>
+<div class="empty-state" id="loan-empty"><div class="empty-icon">⌁</div><b>در انتظار داده واقعی Aave V3</b><p>با تنظیم RPC، موتور رویدادهای Aave را مرحله‌ای ایندکس می‌کند. این فهرست کامل همه وام‌گیرندگان نیست و هر مورد باید پیش از تسویه دوباره اعتبارسنجی شود.</p></div>
 <div class="table-wrap"><table><thead><tr><th>پروتکل</th><th>بدهی (USD)</th><th>وثیقه (USD)</th><th>Health Factor</th><th>پاداش تخمینی</th><th>سود خالص</th><th>وضعیت</th></tr></thead><tbody id="loan-rows"><tr><td colspan="7" class="empty-row">منتظر اتصال موتور خواندنی Aave V3</td></tr></tbody></table></div>
 </section>
 <section class="grid-two">
