@@ -83,7 +83,7 @@ export function createLiquidationExecutor({
         if (row.riskDataReadComplete !== true || row.valuationReconciliation?.matches !== true ||
             row.riskData?.usdValuationVerified !== true || row.liquidationAnalysisStatus !== 'estimated-read-only') continue;
         for (const opportunity of row.liquidationOpportunities || []) {
-          if (opportunity.profitable !== true || !opportunity.uniswapFeeTier && opportunity.collateralAsset !== opportunity.debtAsset) continue;
+          if (opportunity.profitable !== true || opportunity.forkSimulationPassed !== true || (!opportunity.uniswapFeeTier && opportunity.collateralAsset !== opportunity.debtAsset)) continue;
           const usdCents = opportunityUsdCents(row, opportunity);
           if (usdCents === null || usdCents < minProfitUsdCents) continue;
           candidates.push({ row, opportunity, usdCents });
