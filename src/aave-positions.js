@@ -69,7 +69,7 @@ export async function fetchUserReservePositions(client, user, poolAddress) {
     address: poolAddress, abi: poolReadAbi, functionName: 'getReservesList'
   });
   const userConfig = await client.readContract({
-    address: AAVE_POOL_BASE, abi: poolReadAbi, functionName: 'getUserConfiguration', args: [user]
+    address: poolAddress, abi: poolReadAbi, functionName: 'getUserConfiguration', args: [user]
   });
   const bitmap = asBigInt(userConfig);
   const positions = [];
@@ -80,7 +80,7 @@ export async function fetchUserReservePositions(client, user, poolAddress) {
 
     const asset = reserves[index];
     const reserve = await client.readContract({
-      address: AAVE_POOL_BASE, abi: poolReadAbi, functionName: 'getReserveData', args: [asset]
+      address: poolAddress, abi: poolReadAbi, functionName: 'getReserveData', args: [asset]
     });
     const config = decodeReserveConfiguration(reserve.configuration);
     const tokenReads = [];
