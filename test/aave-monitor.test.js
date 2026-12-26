@@ -65,28 +65,35 @@ test('limits concurrent account reads and reuses the short-lived loan cache',asy
   await fs.writeFile(stateFile,JSON.stringify({version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:'1',nextBlock:'1',candidates:addresses}));
   let active=0;
   let peak=0;
-  let calls=0;
+  let accountReads=0;
+  let ancillaryReads=0;
   const client={
     getChainId:async()=>BASE_CHAIN_ID,
     getBlockNumber:async()=>0n,
     getLogs:async()=>[],
-    readContract:async()=>{
-      calls++;
+    readContract:async({functionName})=>{
       active++;
       peak=Math.max(peak,active);
       await new Promise(resolve=>setTimeout(resolve,5));
       active--;
-      return [200000000n,100000000n,0n,0n,0n,1000000000000000000n];
+      if(functionName==='getUserAccountData'){
+        accountReads++;
+        return [200000000n,100000000n,0n,0n,0n,1000000000000000000n];
+      }
+      ancillaryReads++;
+      throw new Error('Ancillary position reads intentionally unavailable in this concurrency-only test');
     }
   };
   const monitor=createMonitor({startBlock:1n,publicClient:client,stateFile});
   const first=await monitor.getLoans();
   assert.equal(first.length,12);
   assert.ok(peak<=8);
-  assert.equal(calls,12);
+  assert.equal(accountReads,12);
+  assert.equal(ancillaryReads,12);
   const second=await monitor.getLoans();
   assert.equal(second.length,12);
-  assert.equal(calls,12);
+  assert.equal(accountReads,12);
+  assert.equal(ancillaryReads,12);
   assert.equal(monitor.getStatus().accountsChecked,12);
   assert.equal(monitor.getStatus().accountReadErrors,0);
   await fs.rm(dir,{recursive:true,force:true});
