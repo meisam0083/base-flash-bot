@@ -5,7 +5,6 @@ const BPS = 10_000n;
 const WAD = 10n ** 18n;
 const CLOSE_FACTOR_HF_THRESHOLD = 95n * 10n ** 16n;
 const DEFAULT_CLOSE_FACTOR_BPS = 5_000n;
-const MAX_CLOSE_FACTOR_BPS = 10_000n;
 const QUOTE_FEES = [100, 500, 3000, 10000];
 
 const poolExecutionAbi = [{type:'function',name:'FLASHLOAN_PREMIUM_TOTAL',stateMutability:'view',inputs:[],outputs:[{name:'',type:'uint128'}]}];
@@ -59,6 +58,7 @@ export function calculateLiquidationAmounts({healthFactorRaw,totalDebtBaseRaw,ba
 }
 
 export async function fetchLiquidationCostContext(client,{poolAddress,oracleAddress,blockNumber,l1DataBytes=2048}){
+ if(!Number.isInteger(l1DataBytes)||l1DataBytes<128||l1DataBytes>8192)throw new Error('BASE_L1_DATA_BYTES must be an integer from 128 to 8192.');
  const [flashLoanPremiumBps,gasPriceWei,wethPriceRaw,quoterCode]=await Promise.all([
   client.readContract({address:poolAddress,abi:poolExecutionAbi,functionName:'FLASHLOAN_PREMIUM_TOTAL',...(blockNumber!==undefined?{blockNumber}:{})}),
   client.getGasPrice(),
@@ -66,6 +66,7 @@ export async function fetchLiquidationCostContext(client,{poolAddress,oracleAddr
   client.getBytecode({address:UNISWAP_V3_QUOTER_V2_BASE})
  ]);
  if(!quoterCode)throw new Error('Uniswap V3 QuoterV2 has no bytecode on Base.');
+ if(asBigInt(gasPriceWei)===0n)throw new Error('Base gas price is zero.');
  if(asBigInt(wethPriceRaw)===0n)throw new Error('Aave Oracle returned a zero WETH price.');
  const l1FeeWei=await client.readContract({address:BASE_L1_GAS_ORACLE,abi:l1OracleAbi,functionName:'getL1Fee',args:['0x'+'ff'.repeat(l1DataBytes)]});
  return {flashLoanPremiumBps:asBigInt(flashLoanPremiumBps),gasPriceWei:asBigInt(gasPriceWei),wethPriceRaw:asBigInt(wethPriceRaw),l1FeeWei:asBigInt(l1FeeWei),l1DataBytes,quoterAddress:UNISWAP_V3_QUOTER_V2_BASE};
@@ -86,6 +87,8 @@ async function quoteCollateral(client,tokenIn,tokenOut,amountIn,blockNumber){
 }
 
 export async function buildLiquidationOpportunities(client,row,{poolAddress,oracleAddress,blockNumber,costContext,slippageBps=100,liquidationGasUnits=700_000n}){
+ if(!Number.isInteger(Number(slippageBps))||Number(slippageBps)<0||Number(slippageBps)>3000)throw new Error('LIQUIDATION_SLIPPAGE_BPS must be an integer from 0 to 3000.');
+ if(asBigInt(liquidationGasUnits)<=0n)throw new Error('LIQUIDATION_GAS_UNITS must be positive.');
  if(!row.riskDataReadComplete||!row.valuationReconciliation?.matches)return [];
  const healthFactorRaw=asBigInt(row.healthFactorRaw);
  if(healthFactorRaw>=WAD)return [];
