@@ -6,41 +6,52 @@ export default async () => {
   const store = getStore({ name: 'aave-index', consistency: 'strong' });
   const lockKey = 'scan-lock';
   const token = randomUUID();
-  const lock = await store.setJSON(lockKey, {
-    token,
-    expiresAt: Date.now() + 55_000
-  }, { onlyIfNew: true });
-
-  if (!lock.modified) {
-    const current = await store.get(lockKey, { type: 'json', consistency: 'strong' });
-    if (current && Number(current.expiresAt) > Date.now()) {
-      return Response.json({ skipped: true, reason: 'scan-already-running' });
-    }
-    await store.delete(lockKey);
-    const retry = await store.setJSON(lockKey, {
-      token,
-      expiresAt: Date.now() + 55_000
-    }, { onlyIfNew: true });
-    if (!retry.modified) return Response.json({ skipped: true, reason: 'scan-lock-busy' });
+  const nextLock = { token, expiresAt: Date.now() + 55_000 };
+  const existing = await store.getWithMetadata(lockKey, { type: 'json', consistency: 'strong' });
+  let acquired;
+  if (!existing) {
+    acquired = await store.setJSON(lockKey, nextLock, { onlyIfNew: true });
+  } else if (Number(existing.data?.expiresAt) <= Date.now()) {
+    acquired = await store.setJSON(lockKey, nextLock, { onlyIfMatch: existing.etag });
+  } else {
+    return Response.json({ skipped: true, reason: 'scan-already-running' });
   }
+  if (!acquired?.modified) return Response.json({ skipped: true, reason: 'scan-lock-busy' });
 
   try {
     const monitor = createNetlifyMonitor();
     await monitor.tick();
+    const batchSize = Math.max(1, Math.min(40, Number(env('AAVE_LOAN_BATCH_SIZE', '8')) || 8));
+    const batchLoans = await monitor.getLoans({ maxAccounts: batchSize });
+    const checkedAddresses = monitor.getLastBatchAddresses();
+    const previous = await store.get('loans-snapshot', { type: 'json', consistency: 'strong' });
+    const byBorrower = new Map((Array.isArray(previous?.loans) ? previous.loans : []).map(row => [String(row.borrower).toLowerCase(), row]));
+    for (const address of checkedAddresses) byBorrower.delete(String(address).toLowerCase());
+    for (const row of batchLoans) byBorrower.set(String(row.borrower).toLowerCase(), row);
+    const snapshot = {
+      updatedAt: Date.now(),
+      lastBatchAt: new Date().toISOString(),
+      checkedInLastBatch: checkedAddresses.length,
+      candidateCount: monitor.getStatus().candidateCount,
+      loans: [...byBorrower.values()].sort((a,b) => Number(a.healthFactor) - Number(b.healthFactor))
+    };
+    await store.setJSON('loans-snapshot', snapshot);
     const status = monitor.getStatus();
     await store.setJSON('scan-status', {
       ...status,
       updatedAt: new Date().toISOString(),
-      worker: 'netlify-scheduled-function'
+      worker: 'netlify-scheduled-function',
+      loanBatchSize: checkedAddresses.length,
+      loanSnapshotCount: snapshot.loans.length
     });
     if (status.error) {
       console.error('Scheduled Aave scan failed:', status.error);
       return Response.json({ ok: false, status }, { status: 503 });
     }
-    return Response.json({ ok: true, status });
-  } finally {
-    const current = await store.get(lockKey, { type: 'json', consistency: 'strong' });
-    if (current?.token === token) await store.delete(lockKey);
+    return Response.json({ ok: true, status, loanBatchSize: checkedAddresses.length, loanSnapshotCount: snapshot.loans.length });
+  } catch (error) {
+    console.error('Scheduled Aave scan failed:', error);
+    return Response.json({ ok: false, error: error.message || String(error) }, { status: 503 });
   }
 };
 
