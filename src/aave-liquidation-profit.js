@@ -1,5 +1,3 @@
-import { base } from 'viem/chains';
-
 export const UNISWAP_V3_QUOTER_V2_BASE = '0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a';
 export const BASE_WETH = '0x4200000000000000000000000000000000000006';
 export const BASE_L1_GAS_ORACLE = '0x420000000000000000000000000000000000000F';
@@ -16,7 +14,7 @@ const quoterAbi = [{type:'function',name:'quoteExactInputSingle',stateMutability
 const l1OracleAbi = [{type:'function',name:'getL1Fee',stateMutability:'view',inputs:[{name:'data',type:'bytes'}],outputs:[{name:'',type:'uint256'}]}];
 
 const ceilDiv=(a,b)=>{if(b<=0n)throw new Error('Division denominator must be positive.');return a===0n?0n:(a+b-1n)/b;};
-const formatUnits=(value,decimals)=>{const raw=BigInt(value).toString();if(decimals===0)return raw;const padded=raw.padStart(decimals+1,'0'),whole=padded.slice(0,-decimals),fraction=padded.slice(-decimals).replace(/0+$/,'');return fraction?whole+'.'+fraction:whole;};
+const formatUnits=(value,decimals)=>{const n=BigInt(value),sign=n<0n?'-':'',raw=(n<0n?-n:n).toString();if(decimals===0)return sign+raw;const padded=raw.padStart(decimals+1,'0'),whole=padded.slice(0,-decimals),fraction=padded.slice(-decimals).replace(/0+$/,'');return sign+(fraction?whole+'.'+fraction:whole);};
 const asBigInt=value=>typeof value==='bigint'?value:BigInt(value);
 
 export function calculateLiquidationAmounts({healthFactorRaw,totalDebtBaseRaw,baseCurrencyUnit,debtRaw,collateralRaw,debtPriceRaw,collateralPriceRaw,debtDecimals,collateralDecimals,liquidationBonusBps,liquidationProtocolFeeBps=0}){
