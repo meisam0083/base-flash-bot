@@ -44,6 +44,19 @@ Important estimate limits:
 - The estimate is indicative and must be confirmed by a full Base fork simulation with the final executor bytecode and calldata.
 - A positive estimate is not a guarantee of inclusion or profit. No transaction is signed or broadcast; executionEnabled remains false.
 
+## Option 4 — Gemini advisory analysis
+Implemented as an optional server-side advisory integration:
+- Uses the official Gemini GenerateContent REST API with GEMINI_API_KEY sent only in the server request header.
+- Defaults to gemini-3.8-flash; override with GEMINI_MODEL if the selected API key/project does not have access to that model.
+- Adds GET /api/gemini/status and manual POST /api/gemini/analyze endpoints. The dashboard exposes a manual analysis action.
+- Sends at most eight anonymized candidate summaries; borrower wallet addresses and raw reserve/account data are not sent.
+- Requests schema-constrained JSON and validates the response before rendering it as text.
+- Caches identical snapshots for five minutes and enforces a 30-second minimum interval between fresh requests. API errors, 429 responses and timeouts fail without stopping the Aave monitor.
+- Gemini is strictly advisory. It cannot change Health Factor, oracle prices, close factor, debt-to-cover, profit calculations, eligibility or execution state.
+- Configure GEMINI_API_KEY as a server environment secret. Optional GEMINI_MODEL defaults to gemini-3.8-flash. Never put the key in frontend code, browser storage, Git or public status responses.
+
+This integration is code-complete but a live API handshake still requires a valid GEMINI_API_KEY in the deployed server environment. A successful CI test does not prove that the user's key has quota or model access.
+
 ## Current status
 The live, read-only Base verification passed on 2026-12-26 using the PublicNode Base RPC endpoint. It confirmed chain ID 8453; deployed bytecode at the Aave Pool, PoolAddressesProvider and Oracle; provider.getPool() matching the configured Pool; zero-address USD base currency with BASE_CURRENCY_UNIT 100000000; 15 listed reserves; nonzero Oracle prices and matching token/config decimals for all 15 reserves; and both legacy and modern E-Mode getters. The PoolAddressesProvider constant was corrected to the full 20-byte address ending in D.
 
