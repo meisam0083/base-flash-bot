@@ -3,9 +3,11 @@ import { base } from 'viem/chains';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fetchUserReservePositions } from './aave-positions.js';
+import { fetchAaveRiskData } from './aave-risk-data.js';
 
 export const BASE_CHAIN_ID = 8453;
 export const AAVE_POOL_BASE = '0xA238Dd80C259a72e81d7e4664a9801593F98d1c5';
+export const AAVE_POOL_ADDRESSES_PROVIDER_BASE = '0xe20fCBdBfFC4Dd138cE8b2E6FBb6CB49777ad64';
 export const AAVE_POOL_DEPLOYMENT_BLOCK = 2357134n;
 const poolAbi = [{type:'function',name:'getUserAccountData',stateMutability:'view',inputs:[{name:'user',type:'address'}],outputs:[{name:'totalCollateralBase',type:'uint256'},{name:'totalDebtBase',type:'uint256'},{name:'availableBorrowsBase',type:'uint256'},{name:'currentLiquidationThreshold',type:'uint256'},{name:'ltv',type:'uint256'},{name:'healthFactor',type:'uint256'}]}];
 const events = [
@@ -131,6 +133,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
               try {
                 row.positions = await fetchUserReservePositions(client, addresses[index], AAVE_POOL_BASE);
                 row.reservePositionReadComplete = true;
+                row.riskData = await fetchAaveRiskData(client, addresses[index], row.positions, AAVE_POOL_BASE, AAVE_POOL_ADDRESSES_PROVIDER_BASE);
               } catch (positionError) {
                 row.positions = [];
                 row.reservePositionReadComplete = false;
