@@ -1,0 +1,35 @@
+name: Base Aave Live Verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/verify-base-aave-live.js'
+      - '.github/workflows/base-live-verification.yml'
+      - 'package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: base-aave-live-verification
+  cancel-in-progress: true
+
+jobs:
+  verify-base-deployment:
+    name: Verify Aave V3 deployment on Base Mainnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run live read-only contract verification
+        run: node scripts/verify-base-aave-live.js
