@@ -91,3 +91,33 @@ test('limits concurrent account reads and reuses the short-lived loan cache',asy
   assert.equal(monitor.getStatus().accountReadErrors,0);
   await fs.rm(dir,{recursive:true,force:true});
 });
+
+
+test('bounds historical log indexing per tick and reports remaining backlog',async()=>{
+  const ranges=[];
+  const client={
+    getChainId:async()=>BASE_CHAIN_ID,
+    getBlockNumber:async()=>100n,
+    getLogs:async({fromBlock,toBlock})=>{ranges.push([fromBlock,toBlock]);return [];}
+  };
+  const monitor=createMonitor({startBlock:1n,publicClient:client,stateFile:null,confirmations:0,chunkSize:10n,maxChunksPerTick:2});
+  await monitor.tick();
+  assert.deepEqual(ranges,[[1n,10n],[11n,20n]]);
+  assert.equal(monitor.getStatus().indexedThrough,'20');
+  assert.equal(monitor.getStatus().catchUpRemainingBlocks,'80');
+  assert.equal(monitor.getStatus().chunksProcessedLastTick,2);
+  await monitor.tick();
+  assert.deepEqual(ranges.slice(2),[[21n,30n],[31n,40n]]);
+});
+
+test('retries loading a state file after a transient read failure',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'base-liquidator-retry-'));
+  const stateFile=path.join(dir,'index.json');
+  const client={getChainId:async()=>BASE_CHAIN_ID,getBlockNumber:async()=>1n,getLogs:async()=>[]};
+  const monitor=createMonitor({startBlock:1n,publicClient:client,stateFile,confirmations:0});
+  await fs.mkdir(dir,{recursive:true});
+  await fs.writeFile(stateFile,JSON.stringify({version:1,chainId:BASE_CHAIN_ID,pool:AAVE_POOL_BASE,startBlock:'1',nextBlock:'1',candidates:[]}));
+  await monitor.tick();
+  assert.equal(monitor.getStatus().ready,true);
+  await fs.rm(dir,{recursive:true,force:true});
+});
