@@ -1,3 +1,4 @@
+import { getStore } from '@netlify/blobs';
 import { createNetlifyMonitor, env } from './_shared/monitor.mjs';
 import { createGeminiAnalyzer } from '../../src/gemini-advisor.js';
 
@@ -5,6 +6,20 @@ const json = (data, status = 200) => Response.json(data, {
   status,
   headers: { 'cache-control': 'no-store' }
 });
+
+async function getLoanSnapshot(monitor) {
+  const store = getStore({ name: 'aave-index', consistency: 'strong' });
+  const cached = await store.get('loans-snapshot', { type: 'json', consistency: 'strong' });
+  if (cached && Date.now() - Number(cached.updatedAt) < 55_000 && Array.isArray(cached.loans)) {
+    return { loans: cached.loans, cached: true };
+  }
+  const loans = await monitor.getLoans();
+  await store.setJSON('loans-snapshot', {
+    updatedAt: Date.now(),
+    loans
+  });
+  return { loans, cached: false };
+}
 
 export default async (request) => {
   const url = new URL(request.url);
@@ -26,8 +41,8 @@ export default async (request) => {
     }
 
     if (path === '/api/loans' && request.method === 'GET') {
-      const loans = await monitor.getLoans();
-      return json({ loans, status: monitor.getStatus() });
+      const snapshot = await getLoanSnapshot(monitor);
+      return json({ loans: snapshot.loans, cached: snapshot.cached, status: monitor.getStatus() });
     }
 
     if (path === '/api/gemini/analyze' && request.method === 'POST') {
@@ -38,8 +53,8 @@ export default async (request) => {
       if (!gemini.getStatus().configured) {
         return json({ error: 'Gemini API key is not configured on the server.', code: 'GEMINI_NOT_CONFIGURED' }, 503);
       }
-      const loans = await monitor.getLoans();
-      const result = await gemini.analyzeLoans(loans);
+      const snapshot = await getLoanSnapshot(monitor);
+      const result = await gemini.analyzeLoans(snapshot.loans);
       return json(result);
     }
 
