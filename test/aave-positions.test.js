@@ -25,11 +25,11 @@ test('reads only active user collateral and variable debt reserve balances', asy
   const user = '0x0000000000000000000000000000000000000001';
   const calls = [];
   const client = {
-    readContract: async ({ address, functionName }) => {
+    readContract: async ({ address, functionName, args = [] }) => {
       calls.push({ address, functionName });
       if (functionName === 'getReservesList') return [assetA, assetB];
       if (functionName === 'getUserConfiguration') return { data: (1n << 1n) | (1n << 2n) };
-      if (functionName === 'getReserveData' && address === pool && arguments[0]?.args?.[0] === assetA) {
+      if (functionName === 'getReserveData' && address === pool && args[0] === assetA) {
         return {
           configuration: { data: (18n << 48n) | (11000n << 32n) | (1n << 56n) },
           aTokenAddress: aToken,
