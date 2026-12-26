@@ -10,6 +10,7 @@ on:
       - 'src/aave-monitor.js'
       - 'src/aave-positions.js'
       - 'src/aave-risk-data.js'
+      - 'src/aave-liquidation-profit.js'
       - 'test/aave-*.test.js'
   workflow_dispatch:
 
