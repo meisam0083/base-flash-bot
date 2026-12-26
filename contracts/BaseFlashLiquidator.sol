@@ -166,7 +166,7 @@ contract BaseFlashLiquidator {
         activeParamsHash = keccak256(encoded);
         active = true;
 
-        IAaveV3PoolLiquidation(AAVE_V3_POOL).flashLoanSimple(
+        IAaveV3PoolLiquidation(pool).flashLoanSimple(
             address(this),
             p.debtAsset,
             p.debtToCover,
@@ -193,7 +193,7 @@ contract BaseFlashLiquidator {
         address initiator,
         bytes calldata params
     ) external returns (bool) {
-        require(msg.sender == AAVE_V3_POOL, "ONLY_AAVE_POOL");
+        require(msg.sender == pool, "ONLY_AAVE_POOL");
         require(active && initiator == address(this), "INVALID_INITIATOR");
         require(keccak256(params) == activeParamsHash, "INVALID_CALLBACK_PARAMS");
 
@@ -203,9 +203,9 @@ contract BaseFlashLiquidator {
 
         uint256 collateralBefore = _balanceOf(p.collateralAsset, address(this));
 
-        _safeApprove(p.debtAsset, AAVE_V3_POOL, 0);
+        _safeApprove(p.debtAsset, pool, 0);
         _safeApprove(p.debtAsset, AAVE_V3_POOL, amount);
-        IAaveV3PoolLiquidation(AAVE_V3_POOL).liquidationCall(
+        IAaveV3PoolLiquidation(pool).liquidationCall(
             p.collateralAsset,
             p.debtAsset,
             p.borrower,
@@ -223,7 +223,7 @@ contract BaseFlashLiquidator {
             require(amountOut >= p.amountOutMinimum, "MIN_SWAP_OUTPUT_NOT_MET");
         } else {
             _safeApprove(p.collateralAsset, router, 0);
-            _safeApprove(p.collateralAsset, UNISWAP_V3_ROUTER, collateralReceived);
+            _safeApprove(p.collateralAsset, router, collateralReceived);
             amountOut = IUniswapV3SwapRouter02(router).exactInputSingle(
                 IUniswapV3SwapRouter02.ExactInputSingleParams({
                     tokenIn: p.collateralAsset,
