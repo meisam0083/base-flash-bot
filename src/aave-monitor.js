@@ -21,12 +21,13 @@ export const formatAccount = (address, data) => {
   return { protocol:'Aave V3', chainId:BASE_CHAIN_ID, borrower:address, collateralUsd:toNumber(collateral), debtUsd:toNumber(debt), healthFactor, status: healthFactor < 1 ? 'liquidatable-candidate' : healthFactor < 1.1 ? 'near-liquidation' : 'healthy', verifiedAt:new Date().toISOString(), executionEnabled:false };
 };
 
-export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.resolve('.data/aave-index.json'), confirmations=2, chunkSize=1500n}={}) {
+export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.resolve('.data/aave-index.json'), confirmations=2, chunkSize=1500n, maxChunksPerTick=4}={}) {
   if (startBlock === undefined || startBlock === null) throw new Error('AAVE_START_BLOCK is required: set the verified Aave Base Pool deployment block before indexing.');
   const initialStartBlock = BigInt(startBlock);
   if (initialStartBlock < 0n) throw new Error('AAVE_START_BLOCK must be zero or a positive block number.');
   if (!Number.isInteger(confirmations) || confirmations < 0) throw new Error('confirmations must be a non-negative integer.');
   if (BigInt(chunkSize) <= 0n) throw new Error('chunkSize must be greater than zero.');
+  if (!Number.isInteger(maxChunksPerTick) || maxChunksPerTick < 1) throw new Error('maxChunksPerTick must be a positive integer.');
   const client = publicClient || createPublicClient({chain:base,transport:http(rpcUrl || 'https://mainnet.base.org',{timeout:20_000})});
   let cursor = initialStartBlock;
   let busy = false;
@@ -40,11 +41,11 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
   let accountsChecked = 0;
   let accountReadErrors = 0;
   let lastAccountReadAt = null;
+  let chunksProcessedLastTick = 0;
 
   async function loadState() {
     if (loaded) return;
-    loaded = true;
-    if (!stateFile) return;
+    if (!stateFile) { loaded = true; return; }
     try {
       const saved = JSON.parse(await fs.readFile(stateFile,'utf8'));
       if (saved.version !== 1 || saved.chainId !== BASE_CHAIN_ID || saved.pool?.toLowerCase() !== AAVE_POOL_BASE.toLowerCase()) {
@@ -57,8 +58,10 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
       for (const address of saved.candidates || []) {
         if (typeof address === 'string' && /^0x[0-9a-fA-F]{40}$/.test(address)) candidates.add(address.toLowerCase());
       }
+      loaded = true;
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
+      loaded = true;
     }
   }
 
@@ -82,7 +85,8 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
       const head = await client.getBlockNumber();
       latestBlock = head.toString();
       const safeHead = head > BigInt(confirmations) ? head - BigInt(confirmations) : 0n;
-      while (cursor <= safeHead) {
+      chunksProcessedLastTick = 0;
+      while (cursor <= safeHead && chunksProcessedLastTick < maxChunksPerTick) {
         const toBlock = cursor + BigInt(chunkSize) - 1n > safeHead ? safeHead : cursor + BigInt(chunkSize) - 1n;
         const logs = await client.getLogs({address:AAVE_POOL_BASE, fromBlock:cursor, toBlock, events});
         for (const log of logs) {
@@ -96,6 +100,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
         const nextBlock = toBlock + 1n;
         await saveState(nextBlock);
         cursor = nextBlock;
+        chunksProcessedLastTick++;
       }
       lastError = null;
     } catch (error) {
@@ -137,7 +142,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
     return loanRefreshPromise;
   }
   return {
-    getStatus:()=>({chainId:BASE_CHAIN_ID,network:'Base Mainnet',protocol:'Aave V3',pool:AAVE_POOL_BASE,latestBlock,indexedThrough:cursor>initialStartBlock?(cursor-1n).toString():null,nextBlock:cursor.toString(),candidateCount:candidates.size,accountsChecked,accountReadErrors,lastAccountReadAt,ready:!lastError && latestBlock!==null && loaded,error:lastError,mode:'read-only',executionEnabled:false}),
+    getStatus:()=>({chainId:BASE_CHAIN_ID,network:'Base Mainnet',protocol:'Aave V3',pool:AAVE_POOL_BASE,latestBlock,indexedThrough:cursor>initialStartBlock?(cursor-1n).toString():null,nextBlock:cursor.toString(),candidateCount:candidates.size,accountsChecked,accountReadErrors,lastAccountReadAt,ready:!lastError && latestBlock!==null && loaded,error:lastError,mode:'read-only',executionEnabled:false,chunksProcessedLastTick,catchUpRemainingBlocks:latestBlock!==null && cursor<=BigInt(latestBlock)?(BigInt(latestBlock)-cursor+1n).toString():'0'}),
     getLoans,
     tick
   };
