@@ -60,7 +60,7 @@ test('fetches live flash premium, WETH oracle price and Base L1 data fee',async(
   getGasPrice:async()=>1000000n,
   getBytecode:async({address})=>address===UNISWAP_V3_QUOTER_V2_BASE?'0x6000':undefined
  };
- const r=await fetchLiquidationCostContext(client,{poolAddress:'0x00000000000000000000000000000000000000f0',oracleAddress:'0x00000000000000000000000000000000000000f1',blockNumber:100n,l1DataBytes:32});
+ const r=await fetchLiquidationCostContext(client,{poolAddress:'0x00000000000000000000000000000000000000f0',oracleAddress:'0x00000000000000000000000000000000000000f1',blockNumber:100n,l1DataBytes:128});
  assert.equal(r.flashLoanPremiumBps,5n);
  assert.equal(r.gasPriceWei,1000000n);
  assert.equal(r.wethPriceRaw,200000000000n);
