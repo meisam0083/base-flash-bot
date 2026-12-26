@@ -1,5 +1,3 @@
-import { AAVE_POOL_BASE } from './aave-monitor.js';
-
 const poolReadAbi = [
   { type: 'function', name: 'getReservesList', stateMutability: 'view', inputs: [], outputs: [{ name: '', type: 'address[]' }] },
   { type: 'function', name: 'getUserConfiguration', stateMutability: 'view', inputs: [{ name: 'user', type: 'address' }], outputs: [{ name: '', type: 'tuple', components: [{ name: 'data', type: 'uint256' }] }] },
@@ -66,9 +64,9 @@ const formatUnits = (value, decimals) => {
   return Number(value) / divisor;
 };
 
-export async function fetchUserReservePositions(client, user) {
+export async function fetchUserReservePositions(client, user, poolAddress) {
   const reserves = await client.readContract({
-    address: AAVE_POOL_BASE, abi: poolReadAbi, functionName: 'getReservesList'
+    address: poolAddress, abi: poolReadAbi, functionName: 'getReservesList'
   });
   const userConfig = await client.readContract({
     address: AAVE_POOL_BASE, abi: poolReadAbi, functionName: 'getUserConfiguration', args: [user]
