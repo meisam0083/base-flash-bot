@@ -204,7 +204,7 @@ contract BaseFlashLiquidator {
         uint256 collateralBefore = _balanceOf(p.collateralAsset, address(this));
 
         _safeApprove(p.debtAsset, pool, 0);
-        _safeApprove(p.debtAsset, AAVE_V3_POOL, amount);
+        _safeApprove(p.debtAsset, pool, amount);
         IAaveV3PoolLiquidation(pool).liquidationCall(
             p.collateralAsset,
             p.debtAsset,
@@ -235,14 +235,14 @@ contract BaseFlashLiquidator {
                     sqrtPriceLimitX96: 0
                 })
             );
-            _safeApprove(p.collateralAsset, UNISWAP_V3_ROUTER, 0);
+            _safeApprove(p.collateralAsset, router, 0);
         }
 
         uint256 requiredBalance = initialDebtBalance + amount + premium + p.minProfit;
         require(_balanceOf(p.debtAsset, address(this)) >= requiredBalance, "INSUFFICIENT_NET_PROFIT");
 
-        _safeApprove(p.debtAsset, AAVE_V3_POOL, 0);
-        _safeApprove(p.debtAsset, AAVE_V3_POOL, amount + premium);
+        _safeApprove(p.debtAsset, pool, 0);
+        _safeApprove(p.debtAsset, pool, amount + premium);
 
         emit LiquidationExecuted(
             p.borrower,
