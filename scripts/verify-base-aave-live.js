@@ -41,7 +41,8 @@ const tokenAbi = [
 
 const quoterAbi = [{type:'function',name:'quoteExactInputSingle',stateMutability:'nonpayable',inputs:[{name:'params',type:'tuple',components:[{name:'tokenIn',type:'address'},{name:'tokenOut',type:'address'},{name:'amountIn',type:'uint256'},{name:'fee',type:'uint24'},{name:'sqrtPriceLimitX96',type:'uint160'}]}],outputs:[{name:'amountOut',type:'uint256'},{name:'sqrtPriceX96After',type:'uint160'},{name:'initializedTicksCrossed',type:'uint32'},{name:'gasEstimate',type:'uint256'}]}];
 const l1Abi = [{type:'function',name:'getL1Fee',stateMutability:'view',inputs:[{name:'data',type:'bytes'}],outputs:[{name:'',type:'uint256'}]}];
-\nconst checks = [];
+
+const checks = [];
 const check = (name, ok, detail) => { checks.push({name,ok,detail}); console.log((ok?'PASS':'FAIL')+' '+name+': '+detail); };
 const address = (x) => typeof x === 'string' && /^0x[0-9a-fA-F]{40}$/.test(x);
 try {
