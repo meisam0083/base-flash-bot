@@ -76,7 +76,7 @@ contract MockSwapRouter {
     constructor(MockToken debtToken) { debt = debtToken; }
     function setOutputAmount(uint256 value) external { outputAmount = value; }
 
-    function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256) {
+    function exactInputSingle(IUniswapV3SwapRouter02.ExactInputSingleParams calldata params) external payable returns (uint256) {
         require(MockToken(params.tokenIn).transferFrom(msg.sender, address(this), params.amountIn), "SWAP_PULL");
         require(outputAmount >= params.amountOutMinimum, "SLIPPAGE");
         require(debt.transfer(params.recipient, outputAmount), "SWAP_SEND");
@@ -95,12 +95,12 @@ contract BaseFlashLiquidatorTest {
     address private constant OUTSIDER = address(0xCAFE);
 
     function setUp() public {
-        vm.chainId(8453);
+        vm.chainId(31337);
         debt = new MockToken();
         collateral = new MockToken();
         pool = new MockAavePool(debt, collateral);
         router = new MockSwapRouter(debt);
-        executor = new BaseFlashLiquidator(address(this), address(this));
+        executor = new BaseFlashLiquidator(address(this), address(this), address(pool), address(router));
 
         debt.mint(address(pool), 10_000);
         debt.mint(address(router), 10_000);
@@ -146,9 +146,11 @@ contract BaseFlashLiquidatorTest {
     }
 
     function testRejectsInsufficientNetProfit() public {
-        router.setOutputAmount(111);
+        router.setOutputAmount(110);
+        BaseFlashLiquidator.LiquidationParams memory p = _params();
+        p.amountOutMinimum = 100;
         (bool ok,) = address(executor).call(
-            abi.encodeWithSelector(executor.executeLiquidation.selector, _params())
+            abi.encodeWithSelector(executor.executeLiquidation.selector, p)
         );
         require(!ok, "LOW_NET_PROFIT_ACCEPTED");
     }
