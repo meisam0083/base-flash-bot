@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
-import { createNetlifyMonitor } from './_shared/monitor.mjs';
+import { createNetlifyMonitor, env } from './_shared/monitor.mjs';
 
 export default async () => {
   const store = getStore({ name: 'aave-index', consistency: 'strong' });
