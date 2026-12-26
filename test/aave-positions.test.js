@@ -64,5 +64,6 @@ test('reads only active user collateral and variable debt reserve balances', asy
   assert.equal(rows[1].symbol, 'USDC');
   assert.equal(rows[1].variableDebtAmount, 50);
   assert.equal(rows[1].borrowing, true);
-  assert.equal(rows[1].debtCoverage, 'variable-only');
+  assert.equal(rows[1].debtCoverage, 'stable-and-variable');
+  assert.equal(rows[1].stableDebtAmount, 0);
 });
