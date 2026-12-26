@@ -41,7 +41,9 @@ export default async (request) => {
     await monitor.initialize();
 
     if (path === '/api/status' && request.method === 'GET') {
-      return json(monitor.getStatus());
+      const store = getStore({ name: 'aave-index', consistency: 'strong' });
+      const scheduledScan = await store.get('scan-status', { type: 'json', consistency: 'strong' });
+      return json({ ...monitor.getStatus(), scheduledScan: scheduledScan || null });
     }
 
     if (path === '/api/loans' && request.method === 'GET') {
