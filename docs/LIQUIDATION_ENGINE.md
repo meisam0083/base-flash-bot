@@ -41,7 +41,7 @@ Do not infer protocol support from a brand name. Each integration must be pinned
 - No mainnet execution until independent audit and user confirmation.
 
 ## Current status
-Specification only. The existing app remains a read-only DEX scanner. The next code milestone is a backend Aave-on-Base discovery adapter and deterministic profitability tests; no wallet signing or live transactions are included in that milestone.
+The repository now has a read-only Aave event indexer and an initial reserve-position reader. It reads the user's reserve bitmap, aToken balance, stable and variable debt balances, token decimals, reserve flags and reserve-level liquidation bonus. Amounts are retained as exact decimal and raw integer strings. This remains discovery metadata only; it is not a profitability calculation or execution eligibility proof. No wallet signing or live transactions are included.
 
 
 ## Current read-only discovery limitations
