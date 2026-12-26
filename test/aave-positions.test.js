@@ -58,12 +58,13 @@ test('reads only active user collateral and variable debt reserve balances', asy
   const rows = await fetchUserReservePositions(client, user, pool);
   assert.equal(rows.length, 2);
   assert.equal(rows[0].symbol, 'WETH');
-  assert.equal(rows[0].collateralAmount, 2);
+  assert.equal(rows[0].collateralAmount, '2');
   assert.equal(rows[0].collateralEnabled, true);
-  assert.equal(rows[0].liquidationBonusBps, 11000);
+  assert.equal(rows[0].reserveLiquidationBonusBps, 11000);
+  assert.equal(rows[0].effectiveLiquidationBonusVerified, false);
   assert.equal(rows[1].symbol, 'USDC');
-  assert.equal(rows[1].variableDebtAmount, 50);
+  assert.equal(rows[1].variableDebtAmount, '50');
   assert.equal(rows[1].borrowing, true);
   assert.equal(rows[1].debtCoverage, 'stable-and-variable');
-  assert.equal(rows[1].stableDebtAmount, 0);
+  assert.equal(rows[1].stableDebtAmount, '0');
 });
