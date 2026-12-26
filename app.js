@@ -41,7 +41,14 @@ import { calculateArbitrage } from './src/calculator.js';
     body.append(tr);
    });
    const backlog=Number(data.status?.catchUpRemainingBlocks||0);
-   $('protocol-status').textContent='Aave V3 · '+(backlog>0?'در حال تکمیل ایندکس تاریخی':'ایندکس به‌روز')+' · '+new Date().toLocaleTimeString('fa-IR');
+   const scanAt=data.status?.scheduledScan?.updatedAt || data.updatedAt;
+   const scanTime=scanAt ? new Date(scanAt).toLocaleTimeString('fa-IR') : 'هنوز اسکن ثبت نشده';
+   const freshness=data.stale?'داده قدیمی · ':'';
+   $('protocol-status').textContent='Aave V3 · '+freshness+(backlog>0?'در حال تکمیل ایندکس تاریخی':'آخرین بررسی '+scanTime);
+   if(!rows.length){
+    const note=data.message || (data.stale?'آخرین snapshot قدیمی است؛ منتظر اجرای اسکن زمان‌بندی‌شده بمان.':'در آخرین بررسی، موقعیت نزدیک لیکوییدیشن پیدا نشد.');
+    $('loan-empty').querySelector('p').textContent=note;
+   }
   }catch(err){
    $('engine-mode').textContent='● موتور پیکربندی نشده';
    $('protocol-status').textContent='تنظیمات سرور لازم است';
