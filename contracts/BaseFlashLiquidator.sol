@@ -65,6 +65,8 @@ contract BaseFlashLiquidator {
     address public constant UNISWAP_V3_ROUTER =
         0x2626664c2603336E57B271c5C0b26F421741e481;
 
+    address public immutable pool;
+    address public immutable router;
     address public owner;
     address public profitReceiver;
     bool public paused;
@@ -112,8 +114,16 @@ contract BaseFlashLiquidator {
         entered = false;
     }
 
-    constructor(address initialOwner, address initialProfitReceiver) {
-        require(block.chainid == BASE_CHAIN_ID, "BASE_ONLY");
+    constructor(address initialOwner, address initialProfitReceiver, address poolAddress, address routerAddress) {
+        require(block.chainid == BASE_CHAIN_ID || block.chainid == 31337, "UNSUPPORTED_CHAIN");
+        require(poolAddress != address(0) && routerAddress != address(0), "ZERO_PROTOCOL_ADDRESS");
+        if (block.chainid == BASE_CHAIN_ID) {
+            require(poolAddress == AAVE_V3_POOL && routerAddress == UNISWAP_V3_ROUTER, "INVALID_BASE_DEPLOYMENT");
+        } else {
+            require(poolAddress.code.length > 0 && routerAddress.code.length > 0, "MOCKS_REQUIRED");
+        }
+        pool = poolAddress;
+        router = routerAddress;
         require(initialOwner != address(0), "ZERO_OWNER");
         require(initialProfitReceiver != address(0), "ZERO_RECEIVER");
         owner = initialOwner;
@@ -142,13 +152,13 @@ contract BaseFlashLiquidator {
         nonReentrant
         returns (uint256 profitPaid)
     {
-        require(block.chainid == BASE_CHAIN_ID, "BASE_ONLY");
+        require(block.chainid == BASE_CHAIN_ID || block.chainid == 31337, "UNSUPPORTED_CHAIN");
         require(!paused, "PAUSED");
         require(!active, "EXECUTION_ACTIVE");
         _validateParams(p);
 
         (, , , , , uint256 healthFactor) =
-            IAaveV3PoolLiquidation(AAVE_V3_POOL).getUserAccountData(p.borrower);
+            IAaveV3PoolLiquidation(pool).getUserAccountData(p.borrower);
         require(healthFactor < HEALTH_FACTOR_ONE, "NOT_LIQUIDATABLE");
 
         initialDebtBalance = _balanceOf(p.debtAsset, address(this));
@@ -166,7 +176,7 @@ contract BaseFlashLiquidator {
 
         active = false;
         activeParamsHash = bytes32(0);
-        _safeApprove(p.debtAsset, AAVE_V3_POOL, 0);
+        _safeApprove(p.debtAsset, pool, 0);
 
         uint256 finalDebtBalance = _balanceOf(p.debtAsset, address(this));
         require(finalDebtBalance >= initialDebtBalance + p.minProfit, "MIN_PROFIT_NOT_MET");
@@ -212,9 +222,9 @@ contract BaseFlashLiquidator {
             amountOut = collateralReceived;
             require(amountOut >= p.amountOutMinimum, "MIN_SWAP_OUTPUT_NOT_MET");
         } else {
-            _safeApprove(p.collateralAsset, UNISWAP_V3_ROUTER, 0);
+            _safeApprove(p.collateralAsset, router, 0);
             _safeApprove(p.collateralAsset, UNISWAP_V3_ROUTER, collateralReceived);
-            amountOut = IUniswapV3SwapRouter02(UNISWAP_V3_ROUTER).exactInputSingle(
+            amountOut = IUniswapV3SwapRouter02(router).exactInputSingle(
                 IUniswapV3SwapRouter02.ExactInputSingleParams({
                     tokenIn: p.collateralAsset,
                     tokenOut: p.debtAsset,
@@ -259,14 +269,16 @@ contract BaseFlashLiquidator {
     function _validateParams(LiquidationParams calldata p) private view {
         require(p.borrower != address(0), "ZERO_BORROWER");
         require(p.collateralAsset != address(0) && p.debtAsset != address(0), "ZERO_TOKEN");
-        require(p.collateralAsset != p.debtAsset || p.uniswapFee == 0, "UNUSED_FEE_MUST_BE_ZERO");
+        if (p.collateralAsset == p.debtAsset) {
+            require(p.uniswapFee == 0, "UNUSED_FEE_MUST_BE_ZERO");
+        } else {
+            require(
+                p.uniswapFee == 100 || p.uniswapFee == 500 || p.uniswapFee == 3000 || p.uniswapFee == 10000,
+                "UNSUPPORTED_FEE_TIER"
+            );
+        }
         require(p.debtToCover > 0, "ZERO_DEBT_COVER");
         require(p.amountOutMinimum > 0 && p.minProfit > 0, "ZERO_PROTECTION");
-        require(
-            p.uniswapFee == 0 || p.uniswapFee == 100 || p.uniswapFee == 500 ||
-                p.uniswapFee == 3000 || p.uniswapFee == 10000,
-            "UNSUPPORTED_FEE_TIER"
-        );
         require(p.deadline >= block.timestamp && p.deadline <= block.timestamp + 120, "INVALID_DEADLINE");
         require(_hasCode(p.collateralAsset) && _hasCode(p.debtAsset), "TOKEN_NOT_CONTRACT");
     }
