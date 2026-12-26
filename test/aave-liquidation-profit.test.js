@@ -26,7 +26,7 @@ test('allows full reserve debt liquidation at or below 0.95 health factor',()=>{
 });
 
 test('uses 100% close factor when either reserve value is below 2,000 base units',()=>{
- const r=calculateLiquidationAmounts({...common,collateralRaw:1n*10n**18n});
+ const r=calculateLiquidationAmounts({...common,collateralRaw:9n*10n**17n});
  assert.equal(r.closeFactorBps,'10000');
 });
 
@@ -38,7 +38,7 @@ test('caps debt repayment when available collateral is insufficient',()=>{
 });
 
 test('rejects partial liquidations that would leave Aave dust',()=>{
- const r=calculateLiquidationAmounts({...common,collateralRaw:2600000000000000000n});
+ const r=calculateLiquidationAmounts({...common,collateralRaw:3000000000000000000n});
  assert.equal(r.eligible,false);
  assert.equal(r.reason,'aave-dust-protection-would-revert');
 });
