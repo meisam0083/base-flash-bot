@@ -116,6 +116,7 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
     if (Date.now() - cachedLoansAt < 15_000) return cachedLoans;
     if (loanRefreshPromise) return loanRefreshPromise;
     loanRefreshPromise = (async () => {
+      const snapshotBlock = await client.getBlockNumber();
       const addresses = [...candidates];
       const rows = [];
       let nextIndex = 0;
@@ -126,12 +127,12 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
           const index = nextIndex++;
           if (index >= addresses.length) return;
           try {
-            const data = await client.readContract({address:AAVE_POOL_BASE,abi:poolAbi,functionName:'getUserAccountData',args:[addresses[index]]});
+            const data = await client.readContract({address:AAVE_POOL_BASE,abi:poolAbi,functionName:'getUserAccountData',args:[addresses[index]],blockNumber:snapshotBlock});
             checked++;
             const row = formatAccount(addresses[index],data);
             if (row.debtUsd > 0 && row.healthFactor < 1.2) {
               try {
-                row.positions = await fetchUserReservePositions(client, addresses[index], AAVE_POOL_BASE);
+                row.positions = await fetchUserReservePositions(client, addresses[index], AAVE_POOL_BASE, {blockNumber:snapshotBlock});
                 row.reservePositionReadComplete = true;
               } catch (positionError) {
                 row.positions = [];
@@ -140,8 +141,27 @@ export function createMonitor({rpcUrl, startBlock, publicClient, stateFile=path.
               }
               if (row.reservePositionReadComplete) {
                 try {
-                  row.riskData = await fetchAaveRiskData(client, addresses[index], row.positions, AAVE_POOL_BASE, AAVE_POOL_ADDRESSES_PROVIDER_BASE);
+                  row.riskData = await fetchAaveRiskData(client, addresses[index], row.positions, AAVE_POOL_BASE, AAVE_POOL_ADDRESSES_PROVIDER_BASE, {blockNumber:snapshotBlock});
                   row.riskDataReadComplete = true;
+                  const aggregateCollateral = BigInt(data[0]);
+                  const aggregateDebt = BigInt(data[1]);
+                  const positionsCollateral = BigInt(row.riskData.totalCollateralBaseRaw);
+                  const positionsDebt = BigInt(row.riskData.totalDebtBaseRaw);
+                  const collateralDelta = aggregateCollateral - positionsCollateral;
+                  const debtDelta = aggregateDebt - positionsDebt;
+                  const abs = value => value < 0n ? -value : value;
+                  const tolerance = 1n;
+                  row.valuationReconciliation = {
+                    snapshotBlock: snapshotBlock.toString(),
+                    aggregateCollateralBaseRaw: aggregateCollateral.toString(),
+                    positionsCollateralBaseRaw: positionsCollateral.toString(),
+                    collateralDeltaBaseRaw: collateralDelta.toString(),
+                    aggregateDebtBaseRaw: aggregateDebt.toString(),
+                    positionsDebtBaseRaw: positionsDebt.toString(),
+                    debtDeltaBaseRaw: debtDelta.toString(),
+                    toleranceBaseRaw: tolerance.toString(),
+                    matches: abs(collateralDelta) <= tolerance && abs(debtDelta) <= tolerance
+                  };
                 } catch (riskError) {
                   row.riskDataReadComplete = false;
                   row.riskDataError = riskError.message || String(riskError);
