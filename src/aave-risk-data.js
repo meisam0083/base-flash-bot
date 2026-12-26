@@ -44,7 +44,7 @@ export async function fetchAaveRiskData(client,user,positions,poolAddress,provid
  const baseCurrencyIsUsd=asAddress(baseCurrency).toLowerCase()===ZERO;
  const positionRisk=positions.map(p=>{
   const match=userEMode>0&&Number(p.reserveEModeCategoryId)===userEMode;
-  return {asset:p.asset,reserveEModeCategoryId:p.reserveEModeCategoryId,collateralEligibleByEMode:userEMode===0?null:match,effectiveLiquidationBonusBps:match&&p.collateralEnabled?eMode.liquidationBonusBps:p.reserveLiquidationBonusBps,effectiveLiquidationBonusVerified:p.reserveEModeCategoryId!==null&&(userEMode===0||!p.collateralEnabled||match)};
+  return {asset:p.asset,reserveEModeCategoryId:p.reserveEModeCategoryId,collateralEligibleByEMode:p.collateralEnabled&&userEMode>0?match:null,effectiveLiquidationBonusBps:match&&p.collateralEnabled?eMode.liquidationBonusBps:p.reserveLiquidationBonusBps,effectiveLiquidationBonusVerified:p.reserveEModeCategoryId!==null};
  });
  return {oracleAddress:oracle,baseCurrency:baseCurrencyIsUsd?'USD':asAddress(baseCurrency),baseCurrencyUnit:unit.toString(),userEMode,eMode,prices,positionRisk,priceUnitVerified:true,usdValuationVerified:baseCurrencyIsUsd};
 }
