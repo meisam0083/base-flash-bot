@@ -21,16 +21,19 @@ import { calculateArbitrage } from './src/calculator.js';
    const status=await sr.json();
    $('network-status').textContent=status.ready?'متصل':'تنظیم نشده';
    $('engine-mode').textContent=status.ready?'● رصد زنده · فقط‌خواندنی':'● بدون اتصال موتور';
+   $('network-status').textContent=status.ready?'متصل':'در حال اتصال';
    $('latest-block').textContent=status.latestBlock||'—';
    $('opportunity-count').textContent='—';
    if(!lr.ok) throw new Error(status.error||'سرویس رصد هنوز پیکربندی نشده است');
    const data=await lr.json(), rows=data.loans||[];
-   $('loan-count').textContent=String(rows.length);
+   $('loan-count').textContent=String(data.status?.candidateCount ?? rows.length);
+   $('opportunity-count').textContent=String(rows.filter(r=>Number(r.healthFactor)<1).length);
    const body=$('loan-rows');body.replaceChildren();
    $('loan-empty').hidden=rows.length>0;
    if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=7;td.className='empty-row';td.textContent='در آخرین بررسی، موقعیت نزدیک لیکوییدیشن پیدا نشد.';tr.append(td);body.append(tr)}
    rows.forEach(r=>{const tr=document.createElement('tr');[r.protocol,money(r.debtUsd),money(r.collateralUsd),Number(r.healthFactor).toFixed(4),'محاسبه نشده','محاسبه نشده',r.status==='liquidatable-candidate'?'کاندید لیکوییدیشن':r.status==='near-liquidation'?'نزدیک لیکوییدیشن':'سالم'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.append(td)});body.append(tr)});
-   $('protocol-status').textContent='Aave V3 · آخرین بررسی '+new Date().toLocaleTimeString('fa-IR');
+   const backlog=Number(data.status?.catchUpRemainingBlocks||0);
+   $('protocol-status').textContent='Aave V3 · '+(backlog>0?'در حال تکمیل ایندکس تاریخی':'ایندکس به‌روز')+' · '+new Date().toLocaleTimeString('fa-IR');
   }catch(err){
    $('engine-mode').textContent='● موتور پیکربندی نشده';
    $('protocol-status').textContent='تنظیمات سرور لازم است';
